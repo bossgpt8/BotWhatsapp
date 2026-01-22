@@ -1,0 +1,69 @@
+import type { Express } from "express";
+import { createServer, type Server } from "http";
+import { storage } from "./storage";
+import { api } from "@shared/routes";
+import { botManager } from "./botManager";
+import { z } from "zod";
+
+export async function registerRoutes(
+  httpServer: Server,
+  app: Express
+): Promise<Server> {
+  // Bot Status
+  app.get(api.bot.status.path, (req, res) => {
+    res.json(botManager.getStatus());
+  });
+
+  // Bot Actions
+  app.post(api.bot.action.path, async (req, res) => {
+    const { action, phoneNumber } = req.body;
+    try {
+      switch (action) {
+        case "start":
+          await botManager.start(phoneNumber);
+          res.json({ success: true, message: "Bot starting..." });
+          break;
+        case "stop":
+          await botManager.stop();
+          res.json({ success: true, message: "Bot stopped." });
+          break;
+        case "restart":
+          await botManager.stop();
+          await botManager.start();
+          res.json({ success: true, message: "Bot restarting..." });
+          break;
+        case "logout":
+          await botManager.logout();
+          res.json({ success: true, message: "Bot logged out." });
+          break;
+        default:
+          res.status(400).json({ message: "Invalid action" });
+      }
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
+  // Logs
+  app.get(api.bot.logs.path, async (req, res) => {
+    const logs = await storage.getLogs();
+    res.json(logs);
+  });
+
+  // Settings
+  app.get(api.settings.get.path, async (req, res) => {
+    const settings = await storage.getSettings();
+    res.json(settings);
+  });
+
+  app.patch(api.settings.update.path, async (req, res) => {
+    const input = api.settings.update.input.parse(req.body);
+    const settings = await storage.updateSettings(input);
+    res.json(settings);
+  });
+
+  // Seed default settings on startup
+  await storage.getSettings();
+
+  return httpServer;
+}

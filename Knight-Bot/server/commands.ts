@@ -1,0 +1,117 @@
+import { type WASocket, type proto } from "@whiskeysockets/baileys";
+import { storage } from "./storage";
+import * as fs from "fs";
+import * as path from "path";
+import { fileURLToPath, pathToFileURL } from "url";
+import { createRequire } from "module";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const require = createRequire(import.meta.url);
+
+const COMMANDS_DIR = path.join(__dirname, "commands");
+const loadedCommands = new Map<string, Function>();
+
+// Load commands on module initialization
+function initCommands() {
+  if (fs.existsSync(COMMANDS_DIR)) {
+    const files = fs.readdirSync(COMMANDS_DIR).filter(f => f.endsWith(".js"));
+    for (const file of files) {
+      try {
+        const commandName = path.basename(file, ".js");
+        const filePath = path.join(COMMANDS_DIR, file);
+        
+        // Use require for the JS files as they are likely CommonJS
+        const cmdModule = require(filePath);
+        const cmdFunc = typeof cmdModule === 'function' ? cmdModule : 
+                      (cmdModule.execute || cmdModule[commandName + 'Command'] || 
+                       Object.values(cmdModule).find(v => typeof v === 'function'));
+        
+        if (cmdFunc) {
+          loadedCommands.set(commandName, cmdFunc);
+        }
+      } catch (err) {
+        console.error(`Failed to load command ${file}:`, err);
+      }
+    }
+  }
+}
+
+// Initial call
+initCommands();
+
+export async function handleCommand(sock: WASocket, msg: proto.IWebMessageInfo) {
+  const remoteJid = msg.key.remoteJid;
+  if (!remoteJid || !msg.message) return;
+
+  const content = msg.message.conversation || 
+                  msg.message.extendedTextMessage?.text || 
+                  "";
+  
+  const prefix = "."; 
+  if (!content.startsWith(prefix)) return;
+
+  const args = content.slice(prefix.length).trim().split(/\s+/);
+  const commandName = args.shift()?.toLowerCase();
+  if (!commandName) return;
+
+  const sender = msg.key.participant || msg.key.remoteJid || "";
+
+  // 1. Try dynamic commands first
+  if (loadedCommands.has(commandName)) {
+    try {
+      const cmdFunc = loadedCommands.get(commandName);
+      await storage.addLog("info", `Executing command: ${commandName} for ${sender}`);
+      await cmdFunc!(sock, remoteJid, msg, args);
+      return;
+    } catch (err) {
+      console.error(`Error in command ${commandName}:`, err);
+      await storage.addLog("error", `Error in command ${commandName}: ${err}`);
+    }
+  }
+
+  // 2. Fallback to hardcoded core commands
+  switch (commandName) {
+    case "hi":
+    case "hello":
+      await sock.sendPresenceUpdate('composing', remoteJid);
+      await sock.sendMessage(remoteJid, { text: "Hello! I am BOSS. How can I help you today?" });
+      await storage.addLog("info", `Command 'hi' triggered by ${sender}`);
+      break;
+
+    case "help":
+    case "menu":
+      const coreCommands = [".hi", ".ping", ".status", ".owner", ".menu", ".stats", ".runtime", ".uptime", ".reboot"];
+      const dynamicList = Array.from(loadedCommands.keys()).sort().join(", ");
+      const menuText = `*BOSS UNIT COMMAND CENTER* 
+      
+*Core Commands:*
+${coreCommands.join(", ")}
+
+*Advanced Commands:*
+${dynamicList || "No advanced commands loaded."}
+
+_Total Commands: ${loadedCommands.size + coreCommands.length}_`;
+      await sock.sendMessage(remoteJid, { text: menuText });
+      break;
+
+    case "ping":
+      await sock.sendMessage(remoteJid, { text: "Pong! 🏓" });
+      break;
+
+    case "reboot":
+      await sock.sendMessage(remoteJid, { text: "Restarting system... 🔄" });
+      setTimeout(() => process.exit(1), 1000);
+      break;
+    
+    case "status":
+      const settings = await storage.getSettings();
+      await sock.sendMessage(remoteJid, { text: `Bot Name: ${settings.botName}\nStatus: Online 🚀` });
+      break;
+
+    case "owner":
+      const settingsOwner = await storage.getSettings();
+      await sock.sendMessage(remoteJid, { text: `Owner Number: ${settingsOwner.ownerNumber}\nDeveloped by Boss Unit.` });
+      break;
+  }
+}
