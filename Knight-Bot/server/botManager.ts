@@ -52,8 +52,8 @@ export class BotManager {
 
       this.sock = makeWASocket({
         version,
-        logger: pino({ level: "silent" }) as any,
-        printQRInTerminal: false,
+        logger: pino({ level: "debug" }) as any,
+        printQRInTerminal: true,
         auth: {
           creds: state.creds,
           keys: makeCacheableSignalKeyStore(state.keys, pino({ level: "silent" }) as any),

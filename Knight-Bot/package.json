@@ -11,6 +11,7 @@
     "db:push": "drizzle-kit push"
   },
   "dependencies": {
+    "@adiwajshing/keyed-db": "^0.2.4",
     "@hapi/boom": "^10.0.1",
     "@hookform/resolvers": "^3.10.0",
     "@jridgewell/trace-mapping": "^0.3.25",
@@ -63,6 +64,7 @@
     "gtts": "^0.2.1",
     "human-readable": "^0.2.1",
     "input-otp": "^1.4.2",
+    "jimp": "^1.6.0",
     "lucide-react": "^0.453.0",
     "memorystore": "^1.6.7",
     "moment-timezone": "^0.6.0",
