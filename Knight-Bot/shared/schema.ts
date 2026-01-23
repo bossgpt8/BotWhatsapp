@@ -5,7 +5,7 @@ import { z } from "zod";
 export const botSettings = pgTable("bot_settings", {
   id: serial("id").primaryKey(),
   ownerNumber: text("owner_number").default(""),
-  botName: text("bot_name").default("Knight Bot"),
+  botName: text("bot_name").default("Boss"),
   autoRead: boolean("auto_read").default(false),
   autoStatusRead: boolean("auto_status_read").default(false),
   publicMode: boolean("public_mode").default(true),

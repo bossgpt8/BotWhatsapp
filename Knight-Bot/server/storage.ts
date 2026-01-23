@@ -27,7 +27,7 @@ export class DatabaseStorage implements IStorage {
       const [newSettings] = await db
         .insert(botSettings)
         .values({
-          botName: "Knight Bot",
+          botName: "Boss",
           ownerNumber: "",
         })
         .returning();

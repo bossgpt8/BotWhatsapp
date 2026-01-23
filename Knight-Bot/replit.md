@@ -1,8 +1,8 @@
-# Knight Bot - WhatsApp Bot Control Panel
+# Boss - WhatsApp Bot Control Panel
 
 ## Overview
 
-Knight Bot is a WhatsApp bot management application with a cyberpunk-themed web dashboard. The system allows users to control a WhatsApp bot built on the Baileys library, providing real-time status monitoring, QR code authentication, log viewing, and configuration management. The application follows a full-stack TypeScript architecture with a React frontend and Express backend, using PostgreSQL for persistent storage.
+Boss is a WhatsApp bot management application with a cyberpunk-themed web dashboard. The system allows users to control a WhatsApp bot built on the Baileys library, providing real-time status monitoring, QR code authentication, log viewing, and configuration management. The application follows a full-stack TypeScript architecture with a React frontend and Express backend, using PostgreSQL for persistent storage.
 
 ## User Preferences
 

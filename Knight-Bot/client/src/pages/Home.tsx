@@ -27,7 +27,7 @@ export default function Home() {
               <span className="text-[10px] font-bold text-primary uppercase tracking-[0.3em]">System Dashboard</span>
             </div>
             <h1 className="text-4xl md:text-5xl font-display font-black tracking-tighter text-white">
-              BOSS<span className="text-primary italic">UNIT</span> COMMAND
+              BOSS COMMAND
             </h1>
             <p className="text-muted-foreground font-medium mt-2 max-w-lg">
               Next-generation WhatsApp automation interface. Monitor performance, manage links, and control bot operations from a single unified workspace.

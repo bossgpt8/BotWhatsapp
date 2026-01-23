@@ -18,7 +18,7 @@ export default function Settings() {
     resolver: zodResolver(insertBotSettingsSchema),
     defaultValues: {
       ownerNumber: "",
-      botName: "Knight Bot",
+      botName: "Boss",
       autoRead: false,
       autoStatusRead: false,
       publicMode: true,
@@ -81,7 +81,7 @@ export default function Settings() {
                     <FormItem>
                       <FormLabel className="text-primary font-mono uppercase text-xs">Unit Designation (Bot Name)</FormLabel>
                       <FormControl>
-                        <Input className="cyber-input" placeholder="Knight Bot" {...field} value={field.value || ""} />
+                        <Input className="cyber-input" placeholder="Boss" {...field} value={field.value || ""} />
                       </FormControl>
                       <FormMessage className="text-red-500 font-mono text-xs" />
                     </FormItem>
