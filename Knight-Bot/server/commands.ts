@@ -70,6 +70,16 @@ export async function handleCommand(sock: WASocket, msg: proto.IWebMessageInfo) 
     }
   }
 
+  // Handle chatbot response if enabled
+  try {
+    const chatbotModule = require("./commands/chatbot.js");
+    if (chatbotModule && chatbotModule.handleChatbotResponse) {
+      await chatbotModule.handleChatbotResponse(sock, remoteJid, msg, content, sender);
+    }
+  } catch (err) {
+    console.error("Error in chatbot response handler:", err);
+  }
+
   // 2. Fallback to hardcoded core commands
   switch (commandName) {
     case "hi":
