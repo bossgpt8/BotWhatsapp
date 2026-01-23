@@ -57,6 +57,24 @@ export async function handleCommand(sock: WASocket, msg: proto.IWebMessageInfo) 
 
   const sender = msg.key.participant || msg.key.remoteJid || "";
 
+  // Log all incoming commands for debugging
+  console.log(`[DEBUG] Received command: ${commandName} from ${sender}`);
+
+  // Core Commands (ping/alive) override dynamic commands for reliability
+  if (commandName === "ping") {
+    console.log(`[DEBUG] Executing ping for ${remoteJid}`);
+    await sock.sendMessage(remoteJid, { text: "Pong! 🏓 Bot is active and running." });
+    await storage.addLog("info", `Command 'ping' triggered by ${sender}`);
+    return;
+  }
+
+  if (commandName === "alive") {
+    console.log(`[DEBUG] Executing alive for ${remoteJid}`);
+    await sock.sendMessage(remoteJid, { text: "*BOSS BOT IS ALIVE* 🤖\n\nOwner: Israel\nStatus: Online\nType: .menu to see commands" });
+    await storage.addLog("info", `Command 'alive' triggered by ${sender}`);
+    return;
+  }
+
   // 1. Try dynamic commands first
   if (loadedCommands.has(commandName)) {
     try {
