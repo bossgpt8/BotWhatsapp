@@ -28,7 +28,7 @@ export class DatabaseStorage implements IStorage {
         .insert(botSettings)
         .values({
           botName: "Boss",
-          ownerNumber: "",
+          ownerNumber: "2349164898577",
         })
         .returning();
       return newSettings;

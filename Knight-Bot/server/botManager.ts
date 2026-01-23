@@ -47,13 +47,26 @@ export class BotManager {
     this.log("info", "Starting Boss Bot...");
 
     try {
+      const settings = await storage.getSettings();
+      const ownerNumber = settings.ownerNumber || '2349164898577';
+      
+      // Ensure we are working with fresh state for every start
+      if (fs.existsSync(this.authDir)) {
+        // Only clear if we are requesting a new pairing code to avoid losing active sessions
+        if (phoneNumber) {
+          this.log("info", "Clearing previous session for new pairing...");
+          fs.rmSync(this.authDir, { recursive: true, force: true });
+          fs.mkdirSync(this.authDir, { recursive: true });
+        }
+      }
+
       const { state, saveCreds } = await useMultiFileAuthState(this.authDir);
       const { version } = await fetchLatestBaileysVersion();
 
       this.sock = makeWASocket({
         version,
         logger: pino({ level: "debug" }) as any,
-        printQRInTerminal: true,
+        printQRInTerminal: false,
         auth: {
           creds: state.creds,
           keys: makeCacheableSignalKeyStore(state.keys, pino({ level: "silent" }) as any),
@@ -66,10 +79,15 @@ export class BotManager {
         connectTimeoutMs: 60000,
         keepAliveIntervalMs: 10000,
         markOnlineOnConnect: true,
-        generateHighQualityLinkPreview: true,
         syncFullHistory: false,
         retryRequestDelayMs: 5000,
       });
+
+      // Automatically register the owner number if not registered
+      if (!this.sock.authState.creds.registered && !phoneNumber) {
+        this.log("info", `Auto-pairing with owner number: ${ownerNumber}`);
+        phoneNumber = ownerNumber;
+      }
 
       if (phoneNumber && !this.sock.authState.creds.registered) {
         this.log("info", `Requesting pairing code for ${phoneNumber}...`);
