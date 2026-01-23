@@ -58,7 +58,7 @@ export class BotManager {
           creds: state.creds,
           keys: makeCacheableSignalKeyStore(state.keys, pino({ level: "silent" }) as any),
         },
-        browser: ["BOSS UNIT", "Chrome", "20.0.04"],
+        browser: ["Knight-Bot", "Chrome", "20.0.04"],
         generateHighQualityLinkPreview: true,
         // Anti-ban safety: random delays and real-looking device
         msgRetryCounterCache: new Map(),
@@ -68,10 +68,11 @@ export class BotManager {
       });
 
       if (phoneNumber && !this.sock.authState.creds.registered) {
-        // Reduced delay to ensure we catch the pairing window
+        this.log("info", `Requesting pairing code for ${phoneNumber}...`);
+        // Increased delay and added a check to ensure we only request once
         setTimeout(async () => {
           try {
-            if (this.sock) {
+            if (this.sock && !this.sock.authState.creds.registered && !this.pairingCode) {
               const code = await this.sock.requestPairingCode(phoneNumber);
               this.pairingCode = code?.match(/.{1,4}/g)?.join("-") || code || null;
               this.log("info", `Pairing code generated: ${this.pairingCode}`);
@@ -79,7 +80,7 @@ export class BotManager {
           } catch (err) {
             this.log("error", `Failed to generate pairing code: ${err}`);
           }
-        }, 1000);
+        }, 5000);
       }
 
       this.sock.ev.on("creds.update", saveCreds);
