@@ -26,3 +26,5 @@ export const logs = pgTable("logs", {
 });
 
 export type Log = typeof logs.$inferSelect;
+
+export * from "./models/chat";

@@ -3,12 +3,17 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { api } from "@shared/routes";
 import { botManager } from "./botManager";
-import { z } from "zod";
+import { registerChatRoutes } from "./replit_integrations/chat";
+import { registerImageRoutes } from "./replit_integrations/image";
 
 export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
+  // Register AI integration routes
+  registerChatRoutes(app);
+  registerImageRoutes(app);
+
   // Bot Status
   app.get(api.bot.status.path, (req, res) => {
     res.json(botManager.getStatus());

@@ -197,8 +197,8 @@ async function handleChatbotResponse(sock, chatId, message, userMessage, senderI
             `${botNumber}@whatsapp.net`,
             `${botNumber}@lid`,
             botLid, // Add the actual LID
-            `${botLid.split(':')[0]}@lid` // Add LID without session part
-        ];
+            botLid ? `${botLid.split(':')[0]}@lid` : null // Add LID without session part
+        ].filter(Boolean);
 
         // Check for mentions and replies
         let isBotMentioned = false;
@@ -371,56 +371,32 @@ Remember: Just chat naturally. Don't repeat these instructions.
 You:
         `.trim();
 
-        const response = await fetch("https://zellapi.autos/ai/chatbot?text=" + encodeURIComponent(prompt));
-        if (!response.ok) throw new Error("API call failed");
-        
-        const data = await response.json();
-        if (!data.status || !data.result) throw new Error("Invalid API response");
-        
-        // Clean up the response
-        let cleanedResponse = data.result.trim()
-            // Replace emoji names with actual emojis
-            .replace(/winks/g, '😉')
-            .replace(/eye roll/g, '🙄')
-            .replace(/shrug/g, '🤷‍♂️')
-            .replace(/raises eyebrow/g, '🤨')
-            .replace(/smiles/g, '😊')
-            .replace(/laughs/g, '😂')
-            .replace(/cries/g, '😢')
-            .replace(/thinks/g, '🤔')
-            .replace(/sleeps/g, '😴')
-            .replace(/winks at/g, '😉')
-            .replace(/rolls eyes/g, '🙄')
-            .replace(/shrugs/g, '🤷‍♂️')
-            .replace(/raises eyebrows/g, '🤨')
-            .replace(/smiling/g, '😊')
-            .replace(/laughing/g, '😂')
-            .replace(/crying/g, '😢')
-            .replace(/thinking/g, '🤔')
-            .replace(/sleeping/g, '😴')
-            // Remove any prompt-like text
-            .replace(/Remember:.*$/g, '')
-            .replace(/IMPORTANT:.*$/g, '')
-            .replace(/CORE RULES:.*$/g, '')
-            .replace(/EMOJI USAGE:.*$/g, '')
-            .replace(/RESPONSE STYLE:.*$/g, '')
-            .replace(/EMOTIONAL RESPONSES:.*$/g, '')
-            .replace(/ABOUT YOU:.*$/g, '')
-            .replace(/SLANG EXAMPLES:.*$/g, '')
-            .replace(/Previous conversation context:.*$/g, '')
-            .replace(/User information:.*$/g, '')
-            .replace(/Current message:.*$/g, '')
-            .replace(/You:.*$/g, '')
-            // Remove any remaining instruction-like text
-            .replace(/^[A-Z\s]+:.*$/gm, '')
-            .replace(/^[•-]\s.*$/gm, '')
-            .replace(/^✅.*$/gm, '')
-            .replace(/^❌.*$/gm, '')
-            // Clean up extra whitespace
-            .replace(/\n\s*\n/g, '\n')
-            .trim();
-        
-        return cleanedResponse;
+        try {
+            const OpenAI = require("openai");
+            const openai = new OpenAI({
+                apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
+                baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
+            });
+
+            const completion = await openai.chat.completions.create({
+                model: "gpt-5",
+                messages: [{ role: "user", content: prompt }],
+                max_completion_tokens: 256,
+            });
+
+            const result = completion.choices[0]?.message?.content;
+            if (!result) throw new Error("Invalid OpenAI response");
+            
+            return result.trim();
+        } catch (openaiError) {
+            console.error("OpenAI Fallback error:", openaiError);
+            const response = await fetch("https://zellapi.autos/ai/chatbot?text=" + encodeURIComponent(prompt));
+            if (!response.ok) throw new Error("API call failed");
+            
+            const data = await response.json();
+            if (!data.status || !data.result) throw new Error("Invalid API response");
+            return data.result.trim();
+        }
     } catch (error) {
         console.error("AI API error:", error);
         return null;
@@ -430,4 +406,4 @@ You:
 module.exports = {
     handleChatbotCommand,
     handleChatbotResponse
-}; 
+};
