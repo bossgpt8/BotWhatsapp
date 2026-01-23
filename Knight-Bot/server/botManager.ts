@@ -74,16 +74,22 @@ export class BotManager {
           try {
             if (this.sock && !this.sock.authState.creds.registered) {
               this.log("info", "Generating pairing code...");
-              const code = await this.sock.requestPairingCode(phoneNumber);
-              this.pairingCode = code?.match(/.{1,4}/g)?.join("-") || code || null;
-              this.log("info", `Pairing code generated: ${this.pairingCode}`);
-              this.qr = null; // Clear QR when using pairing code
+              // Ensure we are connected before requesting
+              if (this.sock.ws.isOpen) {
+                const code = await this.sock.requestPairingCode(phoneNumber);
+                this.pairingCode = code?.match(/.{1,4}/g)?.join("-") || code || null;
+                this.log("info", `Pairing code generated: ${this.pairingCode}`);
+                this.qr = null; // Clear QR when using pairing code
+              } else {
+                this.log("error", "Socket closed before pairing code could be generated.");
+                this.pairingCode = null;
+              }
             }
           } catch (err) {
             this.log("error", `Failed to generate pairing code: ${err}`);
             this.pairingCode = null;
           }
-        }, 10000); // 10 second delay for stability
+        }, 15000); // Increased to 15 seconds for better stability
       }
 
       this.sock.ev.on("creds.update", saveCreds);
