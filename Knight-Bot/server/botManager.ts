@@ -58,13 +58,17 @@ export class BotManager {
           creds: state.creds,
           keys: makeCacheableSignalKeyStore(state.keys, pino({ level: "silent" }) as any),
         },
-        browser: ["Knight-Bot", "Chrome", "20.0.04"],
+        browser: ["Ubuntu", "Chrome", "20.0.04"],
         generateHighQualityLinkPreview: true,
         // Anti-ban safety: random delays and real-looking device
-        msgRetryCounterCache: new Map(),
+        msgRetryCounterCache: new Map() as any,
         defaultQueryTimeoutMs: 60000,
         connectTimeoutMs: 60000,
         keepAliveIntervalMs: 10000,
+        markOnlineOnConnect: true,
+        generateHighQualityLinkPreview: true,
+        syncFullHistory: false,
+        retryRequestDelayMs: 5000,
       });
 
       if (phoneNumber && !this.sock.authState.creds.registered) {
@@ -124,7 +128,10 @@ export class BotManager {
           } else {
              if (statusCode === DisconnectReason.loggedOut) {
                this.log("info", "Logged out from device.");
-               await this.logout();
+               // Clean session dir
+               fs.rmSync(this.authDir, { recursive: true, force: true });
+               this.sock = null;
+               this.status = "offline";
              } else {
                this.log("error", "Connection failed permanently. Please try linking again.");
                this.status = "error";
