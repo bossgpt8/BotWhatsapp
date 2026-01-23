@@ -69,53 +69,60 @@ export class BotManager {
 
       if (phoneNumber && !this.sock.authState.creds.registered) {
         this.log("info", `Requesting pairing code for ${phoneNumber}...`);
-        // Increased delay and added a check to ensure we only request once
+        // Increase delay to ensure socket is ready for pairing code request
         setTimeout(async () => {
           try {
-            if (this.sock && !this.sock.authState.creds.registered && !this.pairingCode) {
+            if (this.sock && !this.sock.authState.creds.registered) {
+              this.log("info", "Generating pairing code...");
               const code = await this.sock.requestPairingCode(phoneNumber);
               this.pairingCode = code?.match(/.{1,4}/g)?.join("-") || code || null;
               this.log("info", `Pairing code generated: ${this.pairingCode}`);
+              this.qr = null; // Clear QR when using pairing code
             }
           } catch (err) {
             this.log("error", `Failed to generate pairing code: ${err}`);
+            this.pairingCode = null;
           }
-        }, 5000);
+        }, 10000); // 10 second delay for stability
       }
 
       this.sock.ev.on("creds.update", saveCreds);
 
-      this.sock.ev.on("connection.update", (update: Partial<ConnectionState>) => {
+      this.sock.ev.on("connection.update", async (update: Partial<ConnectionState>) => {
         const { connection, lastDisconnect, qr } = update;
 
-        if (qr) {
+        if (qr && !phoneNumber) {
           this.qr = qr;
           this.log("info", "QR Code generated. Scan to connect.");
         }
 
         if (connection === "close") {
-          const shouldReconnect =
-            (lastDisconnect?.error as Boom)?.output?.statusCode !==
-            DisconnectReason.loggedOut;
+          const statusCode = (lastDisconnect?.error as Boom)?.output?.statusCode;
+          const shouldReconnect = statusCode !== DisconnectReason.loggedOut && 
+                                statusCode !== DisconnectReason.connectionClosed &&
+                                statusCode !== DisconnectReason.connectionLost;
 
           this.log(
             "warn",
-            `Connection closed due to ${lastDisconnect?.error}, reconnecting: ${shouldReconnect}`
+            `Connection closed due to ${lastDisconnect?.error}, status: ${statusCode}, reconnecting: ${shouldReconnect}`
           );
 
           this.status = "offline";
           this.qr = null;
+          this.pairingCode = null;
 
           if (shouldReconnect && this.reconnectAttempts < this.maxReconnectAttempts) {
             this.reconnectAttempts++;
-            setTimeout(() => this.start(), 3000); // Retry
-          } else if (shouldReconnect) {
-             this.log("error", "Max reconnect attempts reached.");
-             this.status = "error";
+            this.log("info", `Attempting reconnection (${this.reconnectAttempts}/${this.maxReconnectAttempts})...`);
+            setTimeout(() => this.start(), 5000); 
           } else {
-             this.log("info", "Logged out.");
-             this.status = "offline";
-             // Clean up session?
+             if (statusCode === DisconnectReason.loggedOut) {
+               this.log("info", "Logged out from device.");
+               await this.logout();
+             } else {
+               this.log("error", "Connection failed permanently. Please try linking again.");
+               this.status = "error";
+             }
           }
         } else if (connection === "open") {
           this.status = "online";
