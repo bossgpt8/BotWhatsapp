@@ -80,8 +80,15 @@ export async function handleCommand(sock: WASocket, msg: proto.IWebMessageInfo) 
     try {
       const cmdFunc = loadedCommands.get(commandName);
       await storage.addLog("info", `Executing command: ${commandName} for ${sender}`);
-      await cmdFunc!(sock, remoteJid, msg, args);
-      return;
+      console.log(`[DEBUG] Calling dynamic command function for: ${commandName}`);
+      
+      // Ensure the command function exists and handle potential async issues
+      if (typeof cmdFunc === 'function') {
+        await cmdFunc(sock, remoteJid, msg, args);
+        return;
+      } else {
+        console.error(`[ERROR] Command ${commandName} is not a function`);
+      }
     } catch (err) {
       console.error(`Error in command ${commandName}:`, err);
       await storage.addLog("error", `Error in command ${commandName}: ${err}`);
