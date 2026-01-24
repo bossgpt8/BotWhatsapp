@@ -44,13 +44,25 @@ export async function handleCommand(sock: WASocket, msg: proto.IWebMessageInfo) 
   const remoteJid = msg.key.remoteJid;
   if (!remoteJid || !msg.message) return;
 
+  const sender = msg.key.participant || msg.key.remoteJid || "";
+  
+  // Bot's own ID normalization for comparison
+  const botId = sock.user?.id.split(':')[0];
+  const senderNumber = sender.split('@')[0].split(':')[0];
+  const isFromMe = msg.key.fromMe || (botId && senderNumber === botId);
+
   const content = msg.message.conversation || 
                   msg.message.extendedTextMessage?.text || 
+                  msg.message.imageMessage?.caption ||
+                  msg.message.videoMessage?.caption ||
                   "";
   
   const prefix = "."; 
   if (!content.startsWith(prefix)) {
     // Handle chatbot response if enabled (for non-commands)
+    // Chatbot should ignore its own messages to avoid loops, unless it's a mention
+    if (isFromMe) return;
+
     try {
       const chatbotModule = require("./commands/chatbot.js");
       if (chatbotModule && chatbotModule.handleChatbotResponse) {
@@ -66,21 +78,17 @@ export async function handleCommand(sock: WASocket, msg: proto.IWebMessageInfo) 
   const commandName = args.shift()?.toLowerCase();
   if (!commandName) return;
 
-  const sender = msg.key.participant || msg.key.remoteJid || "";
-
-  // Log all incoming commands for debugging
-  console.log(`[DEBUG] Received command: ${commandName} from ${sender}`);
+  // Only allow commands from others or owner, ignore bot's own prefix messages to avoid loops
+  if (isFromMe && commandName !== 'ping' && commandName !== 'alive') return;
 
   // Core Commands (ping/alive) override dynamic commands for reliability
   if (commandName === "ping") {
-    console.log(`[DEBUG] Executing ping for ${remoteJid}`);
     await sock.sendMessage(remoteJid, { text: "Pong! 🏓 Bot is active and running." });
     await storage.addLog("info", `Command 'ping' triggered by ${sender}`);
     return;
   }
 
   if (commandName === "alive") {
-    console.log(`[DEBUG] Executing alive for ${remoteJid}`);
     await sock.sendMessage(remoteJid, { text: "*BOSS BOT IS ALIVE* 🤖\n\nOwner: Israel\nStatus: Online\nType: .menu to see commands" });
     await storage.addLog("info", `Command 'alive' triggered by ${sender}`);
     return;
