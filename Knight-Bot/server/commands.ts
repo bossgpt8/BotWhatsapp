@@ -49,7 +49,18 @@ export async function handleCommand(sock: WASocket, msg: proto.IWebMessageInfo) 
                   "";
   
   const prefix = "."; 
-  if (!content.startsWith(prefix)) return;
+  if (!content.startsWith(prefix)) {
+    // Handle chatbot response if enabled (for non-commands)
+    try {
+      const chatbotModule = require("./commands/chatbot.js");
+      if (chatbotModule && chatbotModule.handleChatbotResponse) {
+        await chatbotModule.handleChatbotResponse(sock, remoteJid, msg, content, sender);
+      }
+    } catch (err) {
+      console.error("Error in chatbot response handler:", err);
+    }
+    return;
+  }
 
   const args = content.slice(prefix.length).trim().split(/\s+/);
   const commandName = args.shift()?.toLowerCase();
@@ -93,16 +104,6 @@ export async function handleCommand(sock: WASocket, msg: proto.IWebMessageInfo) 
       console.error(`Error in command ${commandName}:`, err);
       await storage.addLog("error", `Error in command ${commandName}: ${err}`);
     }
-  }
-
-  // Handle chatbot response if enabled
-  try {
-    const chatbotModule = require("./commands/chatbot.js");
-    if (chatbotModule && chatbotModule.handleChatbotResponse) {
-      await chatbotModule.handleChatbotResponse(sock, remoteJid, msg, content, sender);
-    }
-  } catch (err) {
-    console.error("Error in chatbot response handler:", err);
   }
 
   // 2. Fallback to hardcoded core commands

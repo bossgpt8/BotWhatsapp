@@ -172,7 +172,7 @@ export class BotManager {
       this.sock.ev.on("messages.upsert", async (m) => {
         if (m.type === "notify") {
           for (const msg of m.messages) {
-            if (!msg.key.fromMe && this.sock) {
+            if (this.sock) {
               await handleCommand(this.sock, msg);
             }
           }
