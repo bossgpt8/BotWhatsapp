@@ -390,6 +390,30 @@ You:
             return result.trim();
         } catch (openaiError) {
             console.error("OpenAI Fallback error:", openaiError);
+            // OpenRouter free model fallback
+            try {
+                const orResponse = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+                    method: "POST",
+                    headers: {
+                        "Authorization": `Bearer ${process.env.OPENROUTER_API_KEY}`,
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        model: "google/gemini-2.0-flash-lite-preview-02-05:free",
+                        messages: [
+                            { role: "system", content: "You are Boss, a savage and cool human chatting on WhatsApp. Use Hinglish, keep it short, be casual. If they are rude, be savage." },
+                            { role: "user", content: userMessage }
+                        ]
+                    })
+                });
+                const orData = await orResponse.json();
+                if (orData.choices?.[0]?.message?.content) {
+                    return orData.choices[0].message.content.trim();
+                }
+            } catch (orError) {
+                console.error("OpenRouter fallback error:", orError);
+            }
+            
             const response = await fetch("https://zellapi.autos/ai/chatbot?text=" + encodeURIComponent(prompt));
             if (!response.ok) throw new Error("API call failed");
             

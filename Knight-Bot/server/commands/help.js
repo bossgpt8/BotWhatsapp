@@ -16,6 +16,8 @@ async function helpCommand(sock, chatId, message) {
 ┃ ⚔️ .ping
 ┃ ⚔️ .alive
 ┃ ⚔️ .owner
+┃ ⚔️ .runtime
+┃ ⚔️ .uptime
 ┃ ⚔️ .joke
 ┃ ⚔️ .quote
 ┃ ⚔️ .fact
