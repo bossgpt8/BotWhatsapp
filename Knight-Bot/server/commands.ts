@@ -94,22 +94,6 @@ export async function handleCommand(sock: WASocket, msg: proto.IWebMessageInfo) 
   const commandName = args.shift()?.toLowerCase();
   if (!commandName) return;
 
-  // Only allow commands from others or owner, ignore bot's own prefix messages to avoid loops
-  if (isFromMe && commandName !== 'ping' && commandName !== 'alive' && commandName !== 'menu' && commandName !== 'help') return;
-
-  // Core Commands (ping/alive) override dynamic commands for reliability
-  if (commandName === "ping") {
-    await sock.sendMessage(remoteJid, { text: "Pong! 🏓 Bot is active and running." });
-    await storage.addLog("info", `Command 'ping' triggered by ${sender}`);
-    return;
-  }
-
-  if (commandName === "alive") {
-    await sock.sendMessage(remoteJid, { text: "*BOSS BOT IS ALIVE* 🤖\n\nOwner: Israel\nStatus: Online\nType: .menu to see commands" });
-    await storage.addLog("info", `Command 'alive' triggered by ${sender}`);
-    return;
-  }
-
   // 1. Try dynamic commands first
   if (loadedCommands.has(commandName)) {
     try {
@@ -117,20 +101,9 @@ export async function handleCommand(sock: WASocket, msg: proto.IWebMessageInfo) 
       await storage.addLog("info", `Executing command: ${commandName} for ${sender}`);
       console.log(`[DEBUG] Calling dynamic command function for: ${commandName}`);
       
-      // Ensure the command function exists and handle potential async issues
       if (typeof cmdFunc === 'function') {
         await (cmdFunc as any)(sock, remoteJid, msg, args);
         return;
-      } else {
-        // Handle common JS export patterns
-        const targetFunc = (cmdFunc as any).execute || (cmdFunc as any).default || 
-                         (typeof cmdFunc === 'object' && Object.values(cmdFunc).find(v => typeof v === 'function'));
-        
-        if (typeof targetFunc === 'function') {
-          await (targetFunc as any)(sock, remoteJid, msg, args);
-          return;
-        }
-        console.error(`[ERROR] Command ${commandName} is not a function`);
       }
     } catch (err) {
       console.error(`Error in command ${commandName}:`, err);
@@ -138,8 +111,33 @@ export async function handleCommand(sock: WASocket, msg: proto.IWebMessageInfo) 
     }
   }
 
-  // 2. Fallback to hardcoded core commands
+  // 2. Core Commands / Fallbacks
   switch (commandName) {
+    case "ping":
+      await sock.sendMessage(remoteJid, { text: "Pong! 🏓 Bot is active and running." });
+      await storage.addLog("info", `Command 'ping' triggered by ${sender}`);
+      break;
+
+    case "alive":
+      await sock.sendMessage(remoteJid, { text: "*BOSS BOT IS ALIVE* 🤖\n\nOwner: Israel\nStatus: Online\nType: .menu to see commands" });
+      await storage.addLog("info", `Command 'alive' triggered by ${sender}`);
+      break;
+
+    case "help":
+    case "menu":
+      try {
+        const helpModule = require("./commands/help.js");
+        if (typeof helpModule === 'function') {
+          await helpModule(sock, remoteJid, msg, args);
+        } else if (helpModule.execute) {
+          await helpModule.execute(sock, remoteJid, msg, args);
+        }
+        await storage.addLog("info", `Command '${commandName}' triggered by ${sender}`);
+      } catch (err) {
+        console.error("Error loading help command:", err);
+      }
+      break;
+
     case "hi":
     case "hello":
       await sock.sendPresenceUpdate('composing', remoteJid);
@@ -147,29 +145,11 @@ export async function handleCommand(sock: WASocket, msg: proto.IWebMessageInfo) 
       await storage.addLog("info", `Command 'hi' triggered by ${sender}`);
       break;
 
-    case "help":
-    case "menu":
-      const coreCommandsList = [".hi", ".ping", ".status", ".owner", ".menu", ".stats", ".runtime", ".uptime", ".reboot", ".alive"];
-      const dynamicList = Array.from(loadedCommands.keys()).sort().join(", ");
-      const menuText = `*BOSS UNIT COMMAND CENTER* 
-      
-*Core Commands:*
-${coreCommandsList.join(", ")}
-
-*Advanced Commands:*
-${dynamicList || "No advanced commands loaded."}
-
-_Total Commands: ${loadedCommands.size + coreCommandsList.length}_`;
-      await sock.sendMessage(remoteJid, { text: menuText });
-      break;
-
-    case "ping":
-      await sock.sendMessage(remoteJid, { text: "Pong! 🏓" });
-      break;
-
     case "reboot":
-      await sock.sendMessage(remoteJid, { text: "Restarting system... 🔄" });
-      setTimeout(() => process.exit(1), 1000);
+      if (isFromMe) {
+        await sock.sendMessage(remoteJid, { text: "Restarting system... 🔄" });
+        setTimeout(() => process.exit(1), 1000);
+      }
       break;
     
     case "status":
@@ -178,8 +158,13 @@ _Total Commands: ${loadedCommands.size + coreCommandsList.length}_`;
       break;
 
     case "owner":
-      const settingsOwner = await storage.getSettings();
-      await sock.sendMessage(remoteJid, { text: `Owner Number: ${settingsOwner.ownerNumber}\nDeveloped by Boss Unit.` });
+      try {
+        const ownerModule = require("./commands/owner.js");
+        await ownerModule(sock, remoteJid, msg, args);
+      } catch (err) {
+        const settingsOwner = await storage.getSettings();
+        await sock.sendMessage(remoteJid, { text: `Owner Number: ${settingsOwner.ownerNumber}\nDeveloped by Boss Unit.` });
+      }
       break;
   }
 }
