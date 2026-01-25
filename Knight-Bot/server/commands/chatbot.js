@@ -399,7 +399,7 @@ You:
                         "Content-Type": "application/json"
                     },
                     body: JSON.stringify({
-                        model: "google/gemini-2.0-flash-lite-preview-02-05:free",
+                        model: "qwen/qwen-2.5-vl-7b-instruct:free",
                         messages: [
                             { role: "system", content: "You are Boss, a savage and cool human chatting on WhatsApp. Use Hinglish, keep it short, be casual. If they are rude, be savage." },
                             { role: "user", content: userMessage }
