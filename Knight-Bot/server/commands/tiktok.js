@@ -58,53 +58,26 @@ async function tiktokCommand(sock, chatId, message) {
         });
 
         try {
-            // Use only Siputzx API
-            const apiUrl = `https://api.siputzx.my.id/api/d/tiktok?url=${encodeURIComponent(url)}`;
-
-
+            // Try multiple APIs for better reliability
+            const apis = [
+                `https://api.siputzx.my.id/api/d/tiktok?url=${encodeURIComponent(url)}`,
+                `https://api.hanggts.xyz/download/tiktok?url=${encodeURIComponent(url)}`,
+                `https://api.zellapi.autos/download/tiktok?url=${encodeURIComponent(url)}`
+            ];
 
             let videoUrl = null;
-            let audioUrl = null;
             let title = null;
 
-            // Call Siputzx API
-            try {
-                const response = await axios.get(apiUrl, { 
-                    timeout: 15000,
-                    headers: {
-                        'accept': '*/*',
-                        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+            for (const apiUrl of apis) {
+                try {
+                    const response = await axios.get(apiUrl, { timeout: 15000 });
+                    const d = response.data;
+                    if (d.status || d.success) {
+                        videoUrl = d.data?.urls?.[0] || d.data?.video_url || d.result?.video || d.url;
+                        title = d.data?.metadata?.title || d.result?.title || "TikTok Video";
+                        if (videoUrl) break;
                     }
-                });
-                
-                if (response.data && response.data.status) {
-                    // Check if the API returned video data
-                    if (response.data.data) {
-                        // Check for urls array first (this is the main response format)
-                        if (response.data.data.urls && Array.isArray(response.data.data.urls) && response.data.data.urls.length > 0) {
-                            // Use the first URL from the urls array (usually HD quality)
-                            videoUrl = response.data.data.urls[0];
-                            title = response.data.data.metadata?.title || "TikTok Video";
-                        } else if (response.data.data.video_url) {
-                            videoUrl = response.data.data.video_url;
-                            title = response.data.data.metadata?.title || "TikTok Video";
-                        } else if (response.data.data.url) {
-                            videoUrl = response.data.data.url;
-                            title = response.data.data.metadata?.title || "TikTok Video";
-                        } else if (response.data.data.download_url) {
-                            videoUrl = response.data.data.download_url;
-                            title = response.data.data.metadata?.title || "TikTok Video";
-                        } else {
-                            throw new Error("No video URL found in Siputzx API response");
-                        }
-                    } else {
-                        throw new Error("No data field in Siputzx API response");
-                    }
-                } else {
-                    throw new Error("Invalid Siputzx API response");
-                }
-            } catch (apiError) {
-                console.error(`Siputzx API failed: ${apiError.message}`);
+                } catch (e) { continue; }
             }
 
             // If Siputzx API didn't work, try the original ttdl method
