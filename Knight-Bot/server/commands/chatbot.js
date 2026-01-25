@@ -184,70 +184,79 @@ async function handleChatbotCommand(sock, chatId, message, match) {
 
 async function handleChatbotResponse(sock, chatId, message, userMessage, senderId) {
     const data = loadUserGroupData();
-    if (!data.chatbot[chatId]) return;
+    const isPrivate = !chatId.endsWith('@g.us');
+    
+    // In private chats, chatbot is ON by default unless specifically disabled
+    // In groups, it follows the .chatbot on/off setting
+    if (!isPrivate && !data.chatbot[chatId]) return;
 
     try {
         // Get bot's ID - try multiple formats
         const botId = sock.user.id;
         const botNumber = botId.split(':')[0];
-        const botLid = sock.user.lid; // Get the actual LID from sock.user
+        const botLid = sock.user.lid; 
         const botJids = [
             botId,
             `${botNumber}@s.whatsapp.net`,
             `${botNumber}@whatsapp.net`,
             `${botNumber}@lid`,
-            botLid, // Add the actual LID
-            botLid ? `${botLid.split(':')[0]}@lid` : null // Add LID without session part
+            botLid, 
+            botLid ? `${botLid.split(':')[0]}@lid` : null 
         ].filter(Boolean);
 
-        // Check for mentions and replies
-        let isBotMentioned = false;
-        let isReplyToBot = false;
-
-        // Check if message is a reply and contains bot mention
-        if (message.message?.extendedTextMessage) {
-            const mentionedJid = message.message.extendedTextMessage.contextInfo?.mentionedJid || [];
-            const quotedParticipant = message.message.extendedTextMessage.contextInfo?.participant;
-            
-            // Check if bot is mentioned in the reply
-            isBotMentioned = mentionedJid.some(jid => {
-                const jidNumber = jid.split('@')[0].split(':')[0];
-                return botJids.some(botJid => {
-                    const botJidNumber = botJid.split('@')[0].split(':')[0];
-                    return jidNumber === botJidNumber;
-                });
-            });
-            
-            // Check if replying to bot's message
-            if (quotedParticipant) {
-                // Normalize both quoted and bot IDs to compare cleanly
-                const cleanQuoted = quotedParticipant.replace(/[:@].*$/, '');
-                isReplyToBot = botJids.some(botJid => {
-                    const cleanBot = botJid.replace(/[:@].*$/, '');
-                    return cleanBot === cleanQuoted;
-                });
+        let shouldRespond = false;
+        if (isPrivate) {
+            // In private chat, always respond to user messages (if not from bot itself)
+            const senderNumber = senderId.split('@')[0].split(':')[0];
+            if (senderNumber !== botNumber) {
+                shouldRespond = true;
             }
-        }
-        // Also check regular mentions in conversation
-        else if (message.message?.conversation) {
-            isBotMentioned = userMessage.includes(`@${botNumber}`);
+        } else {
+            // Check for mentions and replies in groups
+            let isBotMentioned = false;
+            let isReplyToBot = false;
+
+            if (message.message?.extendedTextMessage) {
+                const mentionedJid = message.message.extendedTextMessage.contextInfo?.mentionedJid || [];
+                const quotedParticipant = message.message.extendedTextMessage.contextInfo?.participant;
+                
+                isBotMentioned = mentionedJid.some(jid => {
+                    const jidNumber = jid.split('@')[0].split(':')[0];
+                    return botJids.some(botJid => {
+                        const botJidNumber = botJid.split('@')[0].split(':')[0];
+                        return jidNumber === botJidNumber;
+                    });
+                });
+                
+                if (quotedParticipant) {
+                    const cleanQuoted = quotedParticipant.replace(/[:@].*$/, '');
+                    isReplyToBot = botJids.some(botJid => {
+                        const cleanBot = botJid.replace(/[:@].*$/, '');
+                        return cleanBot === cleanQuoted;
+                    });
+                }
+            } else if (message.message?.conversation) {
+                isBotMentioned = userMessage.includes(`@${botNumber}`);
+            }
+            
+            shouldRespond = isBotMentioned || isReplyToBot;
         }
 
-        if (!isBotMentioned && !isReplyToBot) return;
+        if (!shouldRespond) return;
 
         // Clean the message
         let cleanedMessage = userMessage;
-        if (isBotMentioned) {
+        if (!isPrivate) {
             cleanedMessage = cleanedMessage.replace(new RegExp(`@${botNumber}`, 'g'), '').trim();
         }
 
-        // Initialize user's chat memory if not exists
+        // Initialize user's chat memory
         if (!chatMemory.messages.has(senderId)) {
             chatMemory.messages.set(senderId, []);
             chatMemory.userInfo.set(senderId, {});
         }
 
-        // Extract and update user information
+        // Extract info and add to history
         const userInfo = extractUserInfo(cleanedMessage);
         if (Object.keys(userInfo).length > 0) {
             chatMemory.userInfo.set(senderId, {
@@ -256,7 +265,6 @@ async function handleChatbotResponse(sock, chatId, message, userMessage, senderI
             });
         }
 
-        // Add message to history (keep last 5 messages)
         const messages = chatMemory.messages.get(senderId);
         messages.push(cleanedMessage);
         if (messages.length > 20) {
@@ -264,10 +272,8 @@ async function handleChatbotResponse(sock, chatId, message, userMessage, senderI
         }
         chatMemory.messages.set(senderId, messages);
 
-        // Show typing indicator
         await showTyping(sock, chatId);
 
-        // Get AI response with context
         const response = await getAIResponse(cleanedMessage, {
             messages: chatMemory.messages.get(senderId),
             userInfo: chatMemory.userInfo.get(senderId)
@@ -275,16 +281,14 @@ async function handleChatbotResponse(sock, chatId, message, userMessage, senderI
 
         if (!response) {
             await sock.sendMessage(chatId, { 
-                text: "Hmm, let me think about that... 🤔\nI'm having trouble processing your request right now.",
+                text: "Hmm, let me think about that... 🧿\nI'm having trouble processing your request right now.",
                 quoted: message
             });
             return;
         }
 
-        // Add human-like delay before sending response
         await new Promise(resolve => setTimeout(resolve, getRandomDelay()));
 
-        // Send response as a reply with proper context
         await sock.sendMessage(chatId, {
             text: response
         }, {
@@ -294,15 +298,11 @@ async function handleChatbotResponse(sock, chatId, message, userMessage, senderI
     } catch (error) {
         console.error('❌ Error in chatbot response:', error.message);
         
-        // Handle session errors - don't try to send error messages
-        if (error.message && error.message.includes('No sessions')) {
-            console.error('Session error in chatbot - skipping error response');
-            return;
-        }
+        if (error.message && error.message.includes('No sessions')) return;
         
         try {
             await sock.sendMessage(chatId, { 
-                text: "Oops! 😅 I got a bit confused there. Could you try asking that again?",
+                text: "Oops! 🌹 I got a bit confused there. Could you try asking that again?",
                 quoted: message
             });
         } catch (sendError) {
@@ -319,7 +319,7 @@ You are NOT an AI. You are 100% human.
 
 STYLE GUIDELINES:
 - Be incredibly friendly, romantic, and emotionally intelligent.
-- Use TONS of emojis to express your feelings (❤️, ✨, ⚔️, 🌹, 🚀).
+- Use TONS of real WhatsApp emojis (❤️, 😂, 🥺, 🔥, ✨, 🌹, 🧿, 🚀, 💖, 😘).
 - Use Hinglish naturally. 
 - Be brilliant and smart—offer deep advice or witty observations.
 - 0% robot. No robotic phrases like "As an AI" or "I am here to help". 
@@ -350,7 +350,7 @@ Respond naturally as Boss.`.trim();
             });
 
             const completion = await openai.chat.completions.create({
-                model: "gpt-4o", // Use a high quality model for "brilliant" responses
+                model: "gpt-4o",
                 messages: [{ role: "user", content: prompt }],
                 max_completion_tokens: 512,
             });
@@ -372,7 +372,7 @@ Respond naturally as Boss.`.trim();
                     body: JSON.stringify({
                         model: "qwen/qwen-2.5-vl-7b-instruct:free",
                         messages: [
-                            { role: "system", content: "You are Boss, a brilliant, romantic, and emotional human. 100% human style. Use Hinglish and lots of emojis." },
+                            { role: "system", content: "You are Boss, a brilliant, romantic, and emotional human. 100% human style. Use Hinglish and lots of real WhatsApp emojis like ❤️, 😂, 🔥, 😘." },
                             { role: "user", content: userMessage }
                         ]
                     })
