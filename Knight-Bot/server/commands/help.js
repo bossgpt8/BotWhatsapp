@@ -12,18 +12,41 @@ async function helpCommand(sock, chatId, message) {
 *🔥 COMMAND LIST*
 
 ╭━━━〔 🌐 *GENERAL* 〕━━━╮
-┃ ⚔️ .menu / .help
+┃ ⚔️ .help / .menu
 ┃ ⚔️ .ping
 ┃ ⚔️ .alive
 ┃ ⚔️ .owner
-┃ ⚔️ .stats
+┃ ⚔️ .joke
+┃ ⚔️ .quote
+┃ ⚔️ .fact
+┃ ⚔️ .weather <city>
+┃ ⚔️ .news
+┃ ⚔️ .lyrics <title>
+┃ ⚔️ .8ball <question>
+┃ ⚔️ .jid / .url
 ╰━━━━━━━━━━━━━━━━━━━╯
 
 ╭━━━〔 👮 *ADMIN* 〕━━━╮
-┃ ⚔️ .kick / .ban
+┃ ⚔️ .ban / .kick
 ┃ ⚔️ .promote / .demote
 ┃ ⚔️ .mute / .unmute
+┃ ⚔️ .delete / .warn
+┃ ⚔️ .warnings
+┃ ⚔️ .antilink / .antitag
+┃ ⚔️ .antibadword
+┃ ⚔️ .welcome / .goodbye
 ┃ ⚔️ .tagall / .hidetag
+┃ ⚔️ .chatbot
+╰━━━━━━━━━━━━━━━━━━━╯
+
+╭━━━〔 🔒 *OWNER* 〕━━━╮
+┃ ⚔️ .mode <pub/priv>
+┃ ⚔️ .clearsession
+┃ ⚔️ .antidelete
+┃ ⚔️ .update / .settings
+┃ ⚔️ .autoread / .anticall
+┃ ⚔️ .autostatus
+┃ ⚔️ .autotyping
 ╰━━━━━━━━━━━━━━━━━━━╯
 
 ╭━━━〔 🤖 *AI* 〕━━━╮
@@ -32,10 +55,51 @@ async function helpCommand(sock, chatId, message) {
 ┃ ⚔️ .sora
 ╰━━━━━━━━━━━━━━━━━━━╯
 
+╭━━━〔 🎨 *STAMP/IMG* 〕━━━╮
+┃ ⚔️ .sticker / .crop
+┃ ⚔️ .removebg / .remini
+┃ ⚔️ .blur / .simage
+┃ ⚔️ .meme / .take
+╰━━━━━━━━━━━━━━━━━━━╯
+
 ╭━━━〔 📥 *DOWNLOAD* 〕━━━╮
 ┃ ⚔️ .play / .song
 ┃ ⚔️ .tiktok / .facebook
 ┃ ⚔️ .instagram
+┃ ⚔️ .video / .ytmp4
+┃ ⚔️ .spotify
+╰━━━━━━━━━━━━━━━━━━━╯
+
+╭━━━〔 🎮 *GAMES* 〕━━━╮
+┃ ⚔️ .tictactoe / .trivia
+┃ ⚔️ .hangman / .truth
+┃ ⚔️ .dare
+╰━━━━━━━━━━━━━━━━━━━╯
+
+╭━━━〔 🎯 *FUN* 〕━━━╮
+┃ ⚔️ .compliment / .insult
+┃ ⚔️ .flirt / .shayari
+┃ ⚔️ .ship / .simp
+┃ ⚔️ .wasted / .stupid
+╰━━━━━━━━━━━━━━━━━━━╯
+
+╭━━━〔 🔤 *TEXTMAKER* 〕━━━╮
+┃ ⚔️ .neon / .glitch
+┃ ⚔️ .matrix / .fire
+┃ ⚔️ .hacker / .thunder
+┃ ⚔️ .ice / .snow
+╰━━━━━━━━━━━━━━━━━━━╯
+
+╭━━━〔 🧩 *MISC* 〕━━━╮
+┃ ⚔️ .heart / .horny
+┃ ⚔️ .tweet / .passed
+┃ ⚔️ .jail / .triggered
+┃ ⚔️ .nom / .kiss / .hug
+╰━━━━━━━━━━━━━━━━━━━╯
+
+╭━━━〔 💻 *GITHUB* 〕━━━╮
+┃ ⚔️ .git / .repo
+┃ ⚔️ .sc / .script
 ╰━━━━━━━━━━━━━━━━━━━╯
 
 *💡 Tip: Use the commands with prefix '.'*
