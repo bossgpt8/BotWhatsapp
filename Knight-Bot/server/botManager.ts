@@ -99,7 +99,7 @@ export class BotManager {
               // Ensure we are connected before requesting
               if (this.sock.ws.isOpen) {
                 const code = await this.sock.requestPairingCode(phoneNumber);
-                this.pairingCode = code?.match(/.{1,4}/g)?.join("-") || code || null;
+                this.pairingCode = code || null;
                 this.log("info", `Pairing code generated: ${this.pairingCode}`);
                 this.qr = null; // Clear QR when using pairing code
               } else {
@@ -119,7 +119,7 @@ export class BotManager {
       this.sock.ev.on("connection.update", async (update: Partial<ConnectionState>) => {
         const { connection, lastDisconnect, qr } = update;
 
-        if (qr && !phoneNumber) {
+        if (qr && !phoneNumber && !this.sock?.authState.creds.registered) {
           this.qr = qr;
           this.log("info", "QR Code generated. Scan to connect.");
         }

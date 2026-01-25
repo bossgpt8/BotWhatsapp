@@ -73,8 +73,20 @@ export default function Home() {
                     <TabsTrigger value="qr" className="rounded-lg data-[state=active]:bg-primary data-[state=active]:text-white">QR AUTH</TabsTrigger>
                     <TabsTrigger value="pairing" className="rounded-lg data-[state=active]:bg-primary data-[state=active]:text-white">PAIRING CODE</TabsTrigger>
                   </TabsList>
-                  <TabsContent value="qr" className="pt-8 text-center">
-                    <p className="text-muted-foreground text-sm">Scan the QR code displayed in the status control panel to authenticate your session.</p>
+                  <TabsContent value="qr" className="pt-8 text-center flex flex-col items-center justify-center">
+                    {status?.qr ? (
+                      <div className="bg-white p-4 rounded-xl mb-4 shadow-2xl shadow-primary/20">
+                         <div className="w-48 h-48 bg-gray-100 flex items-center justify-center rounded">
+                            {/* In a real scenario, you'd use a QR component here. Since it's a string from Baileys, we display it or a placeholder */}
+                            <span className="text-[10px] text-black font-mono break-all p-2">{status.qr}</span>
+                         </div>
+                         <p className="mt-4 text-xs font-bold text-black uppercase tracking-widest">Scan with WhatsApp</p>
+                      </div>
+                    ) : (
+                      <div className="py-12 border-2 border-dashed border-white/10 rounded-2xl">
+                        <p className="text-muted-foreground text-sm px-8">Scan the QR code displayed here to authenticate. If not visible, click Initialize.</p>
+                      </div>
+                    )}
                   </TabsContent>
                   <TabsContent value="pairing" className="pt-8 space-y-4">
                     <div className="flex gap-3">
