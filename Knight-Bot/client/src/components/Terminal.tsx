@@ -39,7 +39,7 @@ export function Terminal({ logs, isLoading }: TerminalProps) {
           </div>
         ) : (
           <div className="space-y-1">
-            {logs?.map((log, i) => (
+            {logs?.slice().reverse().map((log, i) => (
               <div key={i} className="flex gap-3 hover:bg-white/5 p-0.5 rounded transition-colors">
                 <span className="text-muted-foreground select-none shrink-0">
                   [{log.timestamp ? format(new Date(log.timestamp), "HH:mm:ss") : "--:--:--"}]
