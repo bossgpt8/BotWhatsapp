@@ -23,13 +23,13 @@ args = "Frontend/Server Dev"
 name = "Frontend/Server Dev"
 author = "agent"
 
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "npm run dev --prefix Knight-Bot"
-waitForPort = 5000
-
 [workflows.workflow.metadata]
 outputType = "webview"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "cd Knight-Bot && npm run dev"
+waitForPort = 5000
 
 [[ports]]
 localPort = 5000

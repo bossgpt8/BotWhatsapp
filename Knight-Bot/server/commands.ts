@@ -23,12 +23,28 @@ function initCommands() {
         
         // Use require for the JS files as they are likely CommonJS
         const cmdModule = require(filePath);
-        const cmdFunc = typeof cmdModule === 'function' ? cmdModule : 
-                      (cmdModule.execute || cmdModule[commandName + 'Command'] || 
-                       Object.values(cmdModule).find(v => typeof v === 'function'));
+        
+        // Improved command resolution logic
+        let cmdFunc = null;
+        if (typeof cmdModule === 'function') {
+          cmdFunc = cmdModule;
+        } else if (cmdModule.execute && typeof cmdModule.execute === 'function') {
+          cmdFunc = cmdModule.execute;
+        } else if (cmdModule.default && typeof cmdModule.default === 'function') {
+          cmdFunc = cmdModule.default;
+        } else {
+          // Look for any function that might be the command handler
+          const possibleFunc = Object.values(cmdModule).find(v => typeof v === 'function');
+          if (possibleFunc) {
+            cmdFunc = possibleFunc;
+          }
+        }
         
         if (cmdFunc) {
           loadedCommands.set(commandName, cmdFunc);
+          console.log(`[INFO] Loaded command: ${commandName}`);
+        } else {
+          console.warn(`[WARN] No valid function found for command: ${commandName}`);
         }
       } catch (err) {
         console.error(`Failed to load command ${file}:`, err);
