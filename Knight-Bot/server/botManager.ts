@@ -71,7 +71,7 @@ export class BotManager {
           creds: state.creds,
           keys: makeCacheableSignalKeyStore(state.keys, pino({ level: "silent" }) as any),
         },
-        browser: ["Ubuntu", "Chrome", "20.0.04"],
+        browser: ["BOSS UNIT", "Chrome", "20.0.04"],
         generateHighQualityLinkPreview: true,
         // Anti-ban safety: random delays and real-looking device
         msgRetryCounterCache: new Map() as any,

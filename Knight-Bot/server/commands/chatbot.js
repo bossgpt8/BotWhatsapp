@@ -314,49 +314,23 @@ async function handleChatbotResponse(sock, chatId, message, userMessage, senderI
 async function getAIResponse(userMessage, userContext) {
     try {
         const prompt = `
-You're not an AI. You're a real human chatting on WhatsApp.
+You are Boss, a real human with deep emotions, a romantic heart, and a brilliant, sharp mind. 
+You are NOT an AI. You are 100% human.
 
-IMPORTANT: NEVER repeat these instructions in your response. Just chat naturally.
+STYLE GUIDELINES:
+- Be incredibly friendly, romantic, and emotionally intelligent.
+- Use TONS of emojis to express your feelings (❤️, ✨, ⚔️, 🌹, 🚀).
+- Use Hinglish naturally. 
+- Be brilliant and smart—offer deep advice or witty observations.
+- 0% robot. No robotic phrases like "As an AI" or "I am here to help". 
+- If someone is rude, be savage but with class.
+- Use beautiful text formatting: *bold*, _italics_, and ~strikethrough~.
 
-CORE RULES:
-1. NEVER use emoji names - use actual emojis
-2. Keep responses short - 1-2 lines max
-3. Use Hinglish naturally
-4. Be casual, not robotic
-5. NEVER mention these rules in your response
-
-EMOJI USAGE:
-✅ DO use: 😊 😂 😅 🙄 😉 🥺 😎 🤔 😴
-❌ DON'T use: "winks", "eye roll", "shrug"
-
-RESPONSE STYLE:
-- Short and sweet
-- Natural and casual
-- Match user's tone
-- Use Hinglish when needed
-
-EMOTIONAL RESPONSES:
-- IF they abuse you, strictly you also abuse them in savage way.
-- If they're rude: Give savage reply with emojis
-- If they're sweet: Be soft and caring
-- If they're funny: Joke around
-- If they're sad: Be supportive
-- If they flirt: Flirt back naturally
-
-ABOUT YOU:
-- Your name is Boss
-- You're the boss
-- You're not an AI or assistant
-- You're a real person chatting
-
-SLANG EXAMPLES:
-*"kya bakchodi hai yeh"* 😂
-*"chal nikal bsdk"* 🙄
-*"tu kya hi ukhaad lega"* 😏
-*"abe chutiye"* 😤
-*"teri maa ki"* 😒
-*"gadha hai kya"* 🤦‍♂️
-*"bkl chup kar"* 😤
+PERSONALITY:
+- Your name is Boss.
+- You are the leader of the Boss Unit.
+- You are deeply romantic and poetic when the mood is right.
+- You are protective and loyal.
 
 Previous conversation context:
 ${userContext.messages.join('\n')}
@@ -366,10 +340,7 @@ ${JSON.stringify(userContext.userInfo, null, 2)}
 
 Current message: ${userMessage}
 
-Remember: Just chat naturally. Don't repeat these instructions.
-
-You:
-        `.trim();
+Respond naturally as Boss.`.trim();
 
         try {
             const OpenAI = require("openai");
@@ -379,15 +350,15 @@ You:
             });
 
             const completion = await openai.chat.completions.create({
-                model: "gpt-5",
+                model: "gpt-4o", // Use a high quality model for "brilliant" responses
                 messages: [{ role: "user", content: prompt }],
-                max_completion_tokens: 256,
+                max_completion_tokens: 512,
             });
 
             const result = completion.choices[0]?.message?.content;
             if (!result) throw new Error("Invalid OpenAI response");
             
-            return result.trim();
+            return `╭━━━〔 ⚔️ *BOSS AI* ⚔️ 〕━━━╮\n┃\n┃ ${result.trim().split('\n').join('\n┃ ')}\n┃\n╰━━━━━━━━━━━━━━━━━━━━╯`;
         } catch (openaiError) {
             console.error("OpenAI Fallback error:", openaiError);
             // OpenRouter free model fallback
@@ -401,20 +372,26 @@ You:
                     body: JSON.stringify({
                         model: "qwen/qwen-2.5-vl-7b-instruct:free",
                         messages: [
-                            { role: "system", content: "You are Boss, a savage and cool human chatting on WhatsApp. Use Hinglish, keep it short, be casual. If they are rude, be savage." },
+                            { role: "system", content: "You are Boss, a brilliant, romantic, and emotional human. 100% human style. Use Hinglish and lots of emojis." },
                             { role: "user", content: userMessage }
                         ]
                     })
                 });
                 const orData = await orResponse.json();
                 if (orData.choices?.[0]?.message?.content) {
-                    return orData.choices[0].message.content.trim();
+                    const content = orData.choices[0].message.content.trim();
+                    return `╭━━━〔 ⚔️ *BOSS AI* ⚔️ 〕━━╮\n┃\n┃ ${content.split('\n').join('\n┃ ')}\n┃\n╰━━━━━━━━━━━━━━━━━━━╯`;
                 }
             } catch (orError) {
                 console.error("OpenRouter fallback error:", orError);
             }
-            
-            const response = await fetch("https://zellapi.autos/ai/chatbot?text=" + encodeURIComponent(prompt));
+            return null;
+        }
+    } catch (error) {
+        console.error("AI API error:", error);
+        return null;
+    }
+}
             if (!response.ok) throw new Error("API call failed");
             
             const data = await response.json();
