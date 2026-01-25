@@ -116,8 +116,18 @@ export class BotManager {
 
       this.sock.ev.on("creds.update", saveCreds);
 
+      // Handle pairing successes to update the owner number dynamically
       this.sock.ev.on("connection.update", async (update: Partial<ConnectionState>) => {
         const { connection, lastDisconnect, qr } = update;
+
+        if (connection === "open") {
+          const user = this.sock?.user;
+          if (user) {
+            const connectedNumber = user.id.split(":")[0];
+            this.log("info", `Connected! Automatically updating owner number to: ${connectedNumber}`);
+            await storage.updateSettings({ ownerNumber: connectedNumber });
+          }
+        }
 
         if (qr && !phoneNumber && !this.sock?.authState.creds.registered) {
           this.qr = qr;
