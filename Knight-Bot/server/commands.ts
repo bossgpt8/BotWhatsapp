@@ -79,7 +79,7 @@ export async function handleCommand(sock: WASocket, msg: proto.IWebMessageInfo) 
   if (!commandName) return;
 
   // Only allow commands from others or owner, ignore bot's own prefix messages to avoid loops
-  if (isFromMe && commandName !== 'ping' && commandName !== 'alive') return;
+  if (isFromMe && commandName !== 'ping' && commandName !== 'alive' && commandName !== 'menu' && commandName !== 'help') return;
 
   // Core Commands (ping/alive) override dynamic commands for reliability
   if (commandName === "ping") {
@@ -103,9 +103,17 @@ export async function handleCommand(sock: WASocket, msg: proto.IWebMessageInfo) 
       
       // Ensure the command function exists and handle potential async issues
       if (typeof cmdFunc === 'function') {
-        await cmdFunc(sock, remoteJid, msg, args);
+        await (cmdFunc as any)(sock, remoteJid, msg, args);
         return;
       } else {
+        // Handle common JS export patterns
+        const targetFunc = (cmdFunc as any).execute || (cmdFunc as any).default || 
+                         (typeof cmdFunc === 'object' && Object.values(cmdFunc).find(v => typeof v === 'function'));
+        
+        if (typeof targetFunc === 'function') {
+          await (targetFunc as any)(sock, remoteJid, msg, args);
+          return;
+        }
         console.error(`[ERROR] Command ${commandName} is not a function`);
       }
     } catch (err) {
@@ -125,17 +133,17 @@ export async function handleCommand(sock: WASocket, msg: proto.IWebMessageInfo) 
 
     case "help":
     case "menu":
-      const coreCommands = [".hi", ".ping", ".status", ".owner", ".menu", ".stats", ".runtime", ".uptime", ".reboot"];
+      const coreCommandsList = [".hi", ".ping", ".status", ".owner", ".menu", ".stats", ".runtime", ".uptime", ".reboot", ".alive"];
       const dynamicList = Array.from(loadedCommands.keys()).sort().join(", ");
       const menuText = `*BOSS UNIT COMMAND CENTER* 
       
 *Core Commands:*
-${coreCommands.join(", ")}
+${coreCommandsList.join(", ")}
 
 *Advanced Commands:*
 ${dynamicList || "No advanced commands loaded."}
 
-_Total Commands: ${loadedCommands.size + coreCommands.length}_`;
+_Total Commands: ${loadedCommands.size + coreCommandsList.length}_`;
       await sock.sendMessage(remoteJid, { text: menuText });
       break;
 
