@@ -31,13 +31,14 @@ export function StatusCard({ status, qr, pairingCode, uptime }: StatusCardProps)
   };
 
   return (
-    <div className="cyber-card p-6 flex flex-col md:flex-row gap-8 items-center justify-between min-h-[300px] border-white/10 bg-white/10 backdrop-blur-2xl relative overflow-hidden">
+    <div className="cyber-card p-6 border-white/10 bg-white/10 backdrop-blur-2xl relative overflow-hidden">
       {/* Dynamic Background Glow */}
       <div className={`absolute -top-24 -right-24 w-64 h-64 blur-[100px] transition-colors duration-1000 ${
         isOnline ? 'bg-green-500/30' : status === 'error' ? 'bg-red-500/30' : 'bg-primary/20'
       }`} />
 
-      <div className="space-y-6 flex-1 w-full relative z-10">
+      {/* Top section: Header + Status Box */}
+      <div className="flex flex-col md:flex-row gap-6 items-start justify-between relative z-10 mb-6">
         <div>
           <h2 className="text-3xl font-display font-bold tracking-tighter mb-1 text-white uppercase italic">System <span className="text-primary">Control</span></h2>
           <div className="flex items-center gap-2">
@@ -56,25 +57,8 @@ export function StatusCard({ status, qr, pairingCode, uptime }: StatusCardProps)
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-4">
-          <div className="p-4 bg-black/40 border border-white/10 rounded-2xl group hover:border-primary/50 transition-all duration-300">
-            <div className="text-[10px] text-gray-400 uppercase tracking-[0.2em] mb-1 font-bold">Bot Uptime</div>
-            <div className="text-2xl font-display font-bold text-primary">{isOnline ? formatUptime(uptime) : "00:00:00"}</div>
-          </div>
-          <div className="p-4 bg-black/40 border border-white/10 rounded-2xl group hover:border-primary/50 transition-all duration-300">
-            <div className="text-[10px] text-gray-400 uppercase tracking-[0.2em] mb-1 font-bold">Network Link</div>
-            <div className="text-2xl font-display font-bold text-white flex items-center gap-2">
-              {isOnline ? (
-                <><Wifi className="w-5 h-5 text-green-400" /> ACTIVE</>
-              ) : (
-                <><WifiOff className="w-5 h-5 text-red-400 opacity-70" /> IDLE</>
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="flex-shrink-0 relative">
+        {/* Status Box - Now positioned at top right */}
+        <div className="flex-shrink-0 relative">
         <div className="w-[220px] h-[220px] bg-black/60 p-4 rounded-2xl border border-white/20 relative overflow-hidden flex items-center justify-center shadow-2xl backdrop-blur-md">
           <AnimatePresence mode="wait">
             {isOnline ? (
@@ -143,6 +127,25 @@ export function StatusCard({ status, qr, pairingCode, uptime }: StatusCardProps)
         {/* Decorative corner accents for QR area */}
         <div className="absolute -top-3 -left-3 w-6 h-6 border-t border-l border-primary/30 rounded-tl-xl" />
         <div className="absolute -bottom-3 -right-3 w-6 h-6 border-b border-r border-primary/30 rounded-br-xl" />
+      </div>
+      </div>
+
+      {/* Bottom section: Uptime and Network Stats */}
+      <div className="grid grid-cols-2 gap-4 relative z-10">
+        <div className="p-4 bg-black/40 border border-white/10 rounded-2xl group hover:border-primary/50 transition-all duration-300">
+          <div className="text-[10px] text-gray-400 uppercase tracking-[0.2em] mb-1 font-bold">Bot Uptime</div>
+          <div className="text-2xl font-display font-bold text-primary">{isOnline ? formatUptime(uptime) : "00:00:00"}</div>
+        </div>
+        <div className="p-4 bg-black/40 border border-white/10 rounded-2xl group hover:border-primary/50 transition-all duration-300">
+          <div className="text-[10px] text-gray-400 uppercase tracking-[0.2em] mb-1 font-bold">Network Link</div>
+          <div className="text-2xl font-display font-bold text-white flex items-center gap-2">
+            {isOnline ? (
+              <><Wifi className="w-5 h-5 text-green-400" /> ACTIVE</>
+            ) : (
+              <><WifiOff className="w-5 h-5 text-red-400 opacity-70" /> IDLE</>
+            )}
+          </div>
+        </div>
       </div>
     </div>
   );
