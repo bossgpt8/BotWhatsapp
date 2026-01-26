@@ -27,14 +27,14 @@ export function CyberLayout({ children }: CyberLayoutProps) {
       <div className="scanline" />
 
       {/* Header */}
-      <header className="fixed top-0 w-full z-50 border-b border-white/5 bg-black/40 backdrop-blur-xl">
+      <header className="fixed top-0 w-full z-50 border-b border-white/10 bg-black/80 backdrop-blur-2xl">
         <div className="container mx-auto px-4 h-16 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-primary to-secondary flex items-center justify-center shadow-lg shadow-primary/20">
               <Shield className="w-6 h-6 text-white" />
             </div>
             <div>
-              <h1 className="text-xl font-bold tracking-tight leading-none">BOSS<span className="text-primary">UNIT</span></h1>
+              <h1 className="text-xl font-bold tracking-tight leading-none text-white">BOSS<span className="text-primary">UNIT</span></h1>
               <span className="text-[10px] text-muted-foreground font-medium tracking-wider uppercase">Advanced Bot Platform</span>
             </div>
           </div>
@@ -46,14 +46,14 @@ export function CyberLayout({ children }: CyberLayoutProps) {
               return (
                 <Link key={item.href} href={item.href} className={`
                   relative px-4 py-2 flex items-center gap-2 text-sm font-medium uppercase tracking-wider transition-all
-                  ${isActive ? 'text-primary' : 'text-muted-foreground hover:text-foreground'}
+                  ${isActive ? 'text-primary' : 'text-gray-300 hover:text-white'}
                 `}>
                   <Icon className="w-4 h-4" />
                   {item.label}
                   {isActive && (
                     <motion.div 
                       layoutId="nav-glow"
-                      className="absolute inset-0 bg-primary/10 border-b-2 border-primary"
+                      className="absolute inset-0 bg-primary/20 border-b-2 border-primary"
                       initial={false}
                       transition={{ type: "spring", stiffness: 500, damping: 30 }}
                     />
