@@ -57,30 +57,36 @@
   }
   
   .cyber-card::before {
-    display: none;
+    content: '';
+    @apply absolute top-0 left-0 w-full h-[1px] bg-gradient-to-r from-transparent via-primary/50 to-transparent;
   }
   
   .cyber-card::after {
-    display: none;
+    content: '';
+    @apply absolute bottom-0 left-0 w-full h-[1px] bg-gradient-to-r from-transparent via-secondary/50 to-transparent;
   }
 
   .cyber-button {
     @apply relative px-6 py-3 font-semibold rounded-xl transition-all duration-300
            bg-primary text-white hover:bg-primary/90 hover:scale-[1.02] active:scale-[0.98]
-           disabled:opacity-50 disabled:cursor-not-allowed;
-    clip-path: none;
+           disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-primary/20;
+    clip-path: polygon(10% 0, 100% 0, 100% 70%, 90% 100%, 0 100%, 0 30%);
   }
 
   .cyber-button-destructive {
-    @apply bg-destructive/10 border-destructive text-destructive hover:bg-destructive hover:text-white;
+    @apply bg-destructive/10 border border-destructive/50 text-destructive hover:bg-destructive hover:text-white;
   }
 
   .cyber-input {
     @apply bg-white/5 border border-white/10 text-foreground px-4 py-3 rounded-xl focus:outline-none focus:border-primary/50 focus:ring-1 focus:ring-primary/30 transition-all font-mono backdrop-blur-md;
+    box-shadow: inset 0 2px 4px 0 rgba(0, 0, 0, 0.06);
   }
   
   .scanline {
-    display: none;
+    @apply absolute inset-0 pointer-events-none z-50 opacity-[0.03];
+    background: linear-gradient(to bottom, transparent 50%, black 50%);
+    background-size: 100% 4px;
+    animation: scanline 10s linear infinite;
   }
 
   @keyframes scanline {

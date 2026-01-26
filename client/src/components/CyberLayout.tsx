@@ -19,8 +19,8 @@ export function CyberLayout({ children }: CyberLayoutProps) {
       {/* Background Grid Effect */}
       <div className="absolute inset-0 z-0 pointer-events-none opacity-20" 
            style={{ 
-             backgroundImage: 'linear-gradient(rgba(0, 255, 65, 0.1) 1px, transparent 1px), linear-gradient(90deg, rgba(0, 255, 65, 0.1) 1px, transparent 1px)', 
-             backgroundSize: '50px 50px' 
+             backgroundImage: 'linear-gradient(rgba(147, 51, 234, 0.1) 1px, transparent 1px), linear-gradient(90deg, rgba(147, 51, 234, 0.1) 1px, transparent 1px)', 
+             backgroundSize: '40px 40px' 
            }} 
       />
       
