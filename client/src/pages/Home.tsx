@@ -89,22 +89,47 @@ export default function Home() {
                     )}
                   </TabsContent>
                   <TabsContent value="pairing" className="pt-8 space-y-4">
-                    <div className="flex gap-3">
-                      <Input 
-                        placeholder="234..." 
-                        value={phone}
-                        onChange={(e) => setPhone(e.target.value)}
-                        className="cyber-input flex-1"
-                      />
-                      <button
-                        onClick={() => executeAction({ action: "start", phoneNumber: phone })}
-                        disabled={isPending || !phone}
-                        className="cyber-button whitespace-nowrap px-8"
-                      >
-                        Generate Code
-                      </button>
-                    </div>
-                    <p className="text-[10px] text-muted-foreground italic font-medium uppercase tracking-wider">Format: country code + number (e.g. 2349015613510)</p>
+                    {status?.pairingCode ? (
+                      <div className="space-y-6">
+                        <div className="bg-primary/10 border border-primary/30 rounded-xl p-6 text-center">
+                          <p className="text-muted-foreground text-xs uppercase tracking-widest mb-2 font-bold">Your Pairing Code</p>
+                          <p className="text-4xl font-display font-bold text-primary tracking-[0.3em]">{status.pairingCode}</p>
+                        </div>
+                        <div className="bg-black/40 border border-white/10 rounded-xl p-4">
+                          <p className="text-xs font-bold text-primary uppercase tracking-wider mb-3">How to Link:</p>
+                          <ol className="space-y-2 text-sm text-muted-foreground">
+                            <li className="flex gap-2"><span className="text-primary font-bold">1.</span> Open WhatsApp on your phone</li>
+                            <li className="flex gap-2"><span className="text-primary font-bold">2.</span> Go to Settings → Linked Devices</li>
+                            <li className="flex gap-2"><span className="text-primary font-bold">3.</span> Tap "Link a Device"</li>
+                            <li className="flex gap-2"><span className="text-primary font-bold">4.</span> Tap "Link with phone number instead"</li>
+                            <li className="flex gap-2"><span className="text-primary font-bold">5.</span> Enter the code shown above</li>
+                          </ol>
+                          <p className="text-[10px] text-yellow-500 mt-4 font-medium">Code expires in ~60 seconds. Generate a new one if it fails.</p>
+                        </div>
+                      </div>
+                    ) : (
+                      <>
+                        <div className="flex gap-3">
+                          <Input 
+                            placeholder="234..." 
+                            value={phone}
+                            onChange={(e) => setPhone(e.target.value)}
+                            className="cyber-input flex-1"
+                          />
+                          <button
+                            onClick={() => executeAction({ action: "start", phoneNumber: phone })}
+                            disabled={isPending || !phone || botStatus === "starting"}
+                            className="cyber-button whitespace-nowrap px-8"
+                          >
+                            {botStatus === "starting" ? "Generating..." : "Generate Code"}
+                          </button>
+                        </div>
+                        <p className="text-[10px] text-muted-foreground italic font-medium uppercase tracking-wider">Format: country code + number (e.g. 2349015613510)</p>
+                        {botStatus === "starting" && (
+                          <p className="text-xs text-primary animate-pulse">Connecting to WhatsApp... Please wait 15-20 seconds for code generation.</p>
+                        )}
+                      </>
+                    )}
                   </TabsContent>
                 </Tabs>
               </div>

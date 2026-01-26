@@ -91,27 +91,50 @@ export class BotManager {
 
       if (phoneNumber && !this.sock.authState.creds.registered) {
         this.log("info", `Requesting pairing code for ${phoneNumber}...`);
-        // Increase delay to ensure socket is ready for pairing code request
-        setTimeout(async () => {
+        
+        // Set up a retry mechanism for pairing code generation
+        const attemptPairingCode = async (attempt: number = 1) => {
+          const maxAttempts = 3;
           try {
             if (this.sock && !this.sock.authState.creds.registered) {
-              this.log("info", "Generating pairing code...");
-              // Ensure we are connected before requesting
-              if (this.sock.ws.isOpen) {
+              this.log("info", `Generating pairing code (attempt ${attempt}/${maxAttempts})...`);
+              
+              // Check if websocket is ready
+              if (this.sock.ws && this.sock.ws.readyState === 1) {
                 const code = await this.sock.requestPairingCode(phoneNumber);
-                this.pairingCode = code || null;
-                this.log("info", `Pairing code generated: ${this.pairingCode}`);
-                this.qr = null; // Clear QR when using pairing code
+                if (code) {
+                  this.pairingCode = code;
+                  this.log("info", `Pairing code generated successfully: ${this.pairingCode}`);
+                  this.log("info", "Open WhatsApp > Settings > Linked Devices > Link a Device > Link with phone number instead");
+                  this.qr = null;
+                } else {
+                  throw new Error("No code returned from WhatsApp");
+                }
               } else {
-                this.log("error", "Socket closed before pairing code could be generated.");
-                this.pairingCode = null;
+                if (attempt < maxAttempts) {
+                  this.log("warn", `WebSocket not ready (state: ${this.sock.ws?.readyState}), retrying in 5 seconds...`);
+                  setTimeout(() => attemptPairingCode(attempt + 1), 5000);
+                } else {
+                  this.log("error", "WebSocket failed to open after multiple attempts. Please try again.");
+                  this.pairingCode = null;
+                  this.status = "error";
+                }
               }
             }
-          } catch (err) {
-            this.log("error", `Failed to generate pairing code: ${err}`);
-            this.pairingCode = null;
+          } catch (err: any) {
+            this.log("error", `Pairing code attempt ${attempt} failed: ${err.message || err}`);
+            if (attempt < maxAttempts) {
+              this.log("info", `Retrying pairing code in 5 seconds...`);
+              setTimeout(() => attemptPairingCode(attempt + 1), 5000);
+            } else {
+              this.log("error", "All pairing attempts failed. Please try again with a valid WhatsApp number.");
+              this.pairingCode = null;
+            }
           }
-        }, 15000); // Increased to 15 seconds for better stability
+        };
+        
+        // Wait 10 seconds for initial connection, then attempt pairing
+        setTimeout(() => attemptPairingCode(1), 10000);
       }
 
       this.sock.ev.on("creds.update", saveCreds);
