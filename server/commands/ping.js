@@ -41,7 +41,7 @@ async function pingCommand(sock, chatId, message) {
             contextInfo: {
                 externalAdReply: {
                     title: "BOSS UNIT SYSTEM",
-                    body: "Knight-Bot-MD Status",
+                    body: "Boss Bot-MD Status",
                     mediaType: 1,
                     renderLargerThumbnail: false,
                     thumbnailUrl: "https://files.catbox.moe/p94pgh.jpg",
