@@ -6,7 +6,7 @@ import {
   type InsertBotSettings,
   type UpdateBotSettings,
   type Log,
-} from "@shared/schema";
+} from "../shared/schema";
 import { eq, desc } from "drizzle-orm";
 
 export interface IStorage {
