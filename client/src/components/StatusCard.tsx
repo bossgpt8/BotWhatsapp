@@ -124,9 +124,6 @@ export function StatusCard({ status, qr, pairingCode, uptime }: StatusCardProps)
           </AnimatePresence>
         </div>
         
-        {/* Decorative corner accents for QR area */}
-        <div className="absolute -top-3 -left-3 w-6 h-6 border-t border-l border-primary/30 rounded-tl-xl" />
-        <div className="absolute -bottom-3 -right-3 w-6 h-6 border-b border-r border-primary/30 rounded-br-xl" />
       </div>
       </div>
 
