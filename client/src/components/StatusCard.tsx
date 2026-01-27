@@ -32,10 +32,6 @@ export function StatusCard({ status, qr, pairingCode, uptime }: StatusCardProps)
 
   return (
     <div className="cyber-card p-6 border-white/10 bg-white/10 backdrop-blur-2xl relative overflow-hidden">
-      {/* Dynamic Background Glow */}
-      <div className={`absolute -top-24 -right-24 w-64 h-64 blur-[100px] transition-colors duration-1000 ${
-        isOnline ? 'bg-green-500/30' : status === 'error' ? 'bg-red-500/30' : 'bg-primary/20'
-      }`} />
 
       {/* Top section: Header + Status Box */}
       <div className="flex flex-col md:flex-row gap-6 items-start justify-between relative z-10 mb-6">
