@@ -2,7 +2,7 @@ import { CyberLayout } from "@/components/CyberLayout";
 import { Terminal } from "@/components/Terminal";
 import { StatusCard } from "@/components/StatusCard";
 import { useBotStatus, useBotLogs, useBotAction } from "@/hooks/use-bot";
-import { Power, RotateCcw, LogOut, Play, Smartphone, Shield, Key, QrCode, Copy } from "lucide-react";
+import { Power, RotateCcw, LogOut, Play, Smartphone, Shield } from "lucide-react";
 import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -63,91 +63,72 @@ export default function Home() {
             />
             
             {!isOnline && botStatus !== "starting" && (
-              <div className="cyber-card p-8 border-white/10 bg-black/60 backdrop-blur-xl">
-                <div className="text-center mb-6">
-                  <div className="w-16 h-16 bg-primary rounded-full flex items-center justify-center mx-auto mb-4">
-                    <Smartphone className="w-8 h-8 text-white" />
-                  </div>
-                  <h3 className="text-2xl font-display font-bold text-white mb-1">Boss Bot Pair Code</h3>
-                  <p className="text-muted-foreground text-sm">Link your WhatsApp device</p>
-                </div>
-                
-                <Tabs defaultValue="pairing" className="w-full">
-                  <TabsList className="grid w-full grid-cols-2 bg-gray-100 p-1 rounded-xl mb-6">
-                    <TabsTrigger 
-                      value="pairing" 
-                      className="rounded-lg flex items-center justify-center gap-2 data-[state=active]:bg-black data-[state=active]:text-white text-black font-semibold py-3"
-                    >
-                      <Key className="w-4 h-4" />
-                      Pair Code
-                    </TabsTrigger>
-                    <TabsTrigger 
-                      value="qr" 
-                      className="rounded-lg flex items-center justify-center gap-2 data-[state=active]:bg-black data-[state=active]:text-white text-black font-semibold py-3"
-                    >
-                      <QrCode className="w-4 h-4" />
-                      QR Code
-                    </TabsTrigger>
+              <div className="cyber-card p-6 border-primary/20 bg-primary/5">
+                <h3 className="text-xl mb-6 text-primary flex items-center gap-2 font-display font-bold">
+                  <Smartphone className="w-5 h-5" /> 
+                  DEVICE LINKING PROTOCOL
+                </h3>
+                <Tabs defaultValue="qr" className="w-full">
+                  <TabsList className="grid w-full grid-cols-2 bg-black/20 border border-white/5 p-1 rounded-xl">
+                    <TabsTrigger value="qr" className="rounded-lg data-[state=active]:bg-primary data-[state=active]:text-white">QR AUTH</TabsTrigger>
+                    <TabsTrigger value="pairing" className="rounded-lg data-[state=active]:bg-primary data-[state=active]:text-white">PAIRING CODE</TabsTrigger>
                   </TabsList>
-                  
-                  <TabsContent value="pairing" className="space-y-4">
-                    <div>
-                      <label className="text-sm text-muted-foreground mb-2 block">Enter your WhatsApp number with country code</label>
-                      <Input 
-                        placeholder="+2349015613510" 
-                        value={phone}
-                        onChange={(e) => setPhone(e.target.value)}
-                        className="w-full bg-white/10 border-white/20 text-white placeholder:text-gray-500 h-12 rounded-xl text-lg"
-                      />
-                    </div>
-                    
-                    <button
-                      onClick={() => executeAction({ action: "start", phoneNumber: phone })}
-                      disabled={isPending || !phone || botStatus === "starting"}
-                      className="w-full bg-black hover:bg-gray-900 text-white font-semibold py-4 rounded-xl flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
-                    >
-                      <Key className="w-5 h-5" />
-                      {botStatus === "starting" ? "Generating..." : "Generate Pair Code"}
-                    </button>
-                    
-                    <div className="bg-white/5 border border-white/10 rounded-xl p-6 text-center">
-                      {status?.pairingCode ? (
-                        <p className="text-3xl font-mono font-bold text-primary tracking-[0.4em]">{status.pairingCode}</p>
-                      ) : (
-                        <p className="text-muted-foreground">Your pair code will appear here</p>
-                      )}
-                    </div>
-                    
-                    <button
-                      onClick={() => {
-                        if (status?.pairingCode) {
-                          navigator.clipboard.writeText(status.pairingCode);
-                        }
-                      }}
-                      disabled={!status?.pairingCode}
-                      className="w-full bg-white/10 hover:bg-white/20 border border-white/20 text-white font-semibold py-4 rounded-xl flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
-                    >
-                      <Copy className="w-5 h-5" />
-                      Copy Code
-                    </button>
-                    
-                    {botStatus === "starting" && (
-                      <p className="text-xs text-primary text-center animate-pulse">Connecting to WhatsApp... Please wait 15-20 seconds.</p>
-                    )}
-                  </TabsContent>
-                  
-                  <TabsContent value="qr" className="text-center">
+                  <TabsContent value="qr" className="pt-8 text-center flex flex-col items-center justify-center">
                     {status?.qr ? (
-                      <div className="bg-white p-6 rounded-xl inline-block">
+                      <div className="bg-white p-4 rounded-xl mb-4 shadow-2xl shadow-primary/20">
                          <div className="w-48 h-48 bg-gray-100 flex items-center justify-center rounded">
+                            {/* In a real scenario, you'd use a QR component here. Since it's a string from Baileys, we display it or a placeholder */}
                             <span className="text-[10px] text-black font-mono break-all p-2">{status.qr}</span>
                          </div>
+                         <p className="mt-4 text-xs font-bold text-black uppercase tracking-widest">Scan with WhatsApp</p>
                       </div>
                     ) : (
-                      <div className="py-12 bg-white/5 border border-white/10 rounded-xl">
-                        <QrCode className="w-16 h-16 text-muted-foreground mx-auto mb-4" />
-                        <p className="text-muted-foreground text-sm">Click Initialize to generate QR code</p>
+                      <div className="py-12 border-2 border-dashed border-white/10 rounded-2xl">
+                        <p className="text-muted-foreground text-sm px-8">Scan the QR code displayed here to authenticate. If not visible, click Initialize.</p>
                       </div>
+                    )}
+                  </TabsContent>
+                  <TabsContent value="pairing" className="pt-8 space-y-4">
+                    {status?.pairingCode ? (
+                      <div className="space-y-6">
+                        <div className="bg-primary/10 border border-primary/30 rounded-xl p-6 text-center">
+                          <p className="text-muted-foreground text-xs uppercase tracking-widest mb-2 font-bold">Your Pairing Code</p>
+                          <p className="text-4xl font-display font-bold text-primary tracking-[0.3em]">{status.pairingCode}</p>
+                        </div>
+                        <div className="bg-black/40 border border-white/10 rounded-xl p-4">
+                          <p className="text-xs font-bold text-primary uppercase tracking-wider mb-3">How to Link:</p>
+                          <ol className="space-y-2 text-sm text-muted-foreground">
+                            <li className="flex gap-2"><span className="text-primary font-bold">1.</span> Open WhatsApp on your phone</li>
+                            <li className="flex gap-2"><span className="text-primary font-bold">2.</span> Go to Settings → Linked Devices</li>
+                            <li className="flex gap-2"><span className="text-primary font-bold">3.</span> Tap "Link a Device"</li>
+                            <li className="flex gap-2"><span className="text-primary font-bold">4.</span> Tap "Link with phone number instead"</li>
+                            <li className="flex gap-2"><span className="text-primary font-bold">5.</span> Enter the code shown above</li>
+                          </ol>
+                          <p className="text-[10px] text-yellow-500 mt-4 font-medium">Code expires in ~60 seconds. Generate a new one if it fails.</p>
+                        </div>
+                      </div>
+                    ) : (
+                      <>
+                        <div className="flex gap-3">
+                          <Input 
+                            placeholder="234..." 
+                            value={phone}
+                            onChange={(e) => setPhone(e.target.value)}
+                            className="cyber-input flex-1"
+                          />
+                          <button
+                            onClick={() => executeAction({ action: "start", phoneNumber: phone })}
+                            disabled={isPending || !phone || botStatus === "starting"}
+                            className="cyber-button whitespace-nowrap px-8"
+                          >
+                            {botStatus === "starting" ? "Generating..." : "Generate Code"}
+                          </button>
+                        </div>
+                        <p className="text-[10px] text-muted-foreground italic font-medium uppercase tracking-wider">Format: country code + number (e.g. 2349015613510)</p>
+                        {botStatus === "starting" && (
+                          <p className="text-xs text-primary animate-pulse">Connecting to WhatsApp... Please wait 15-20 seconds for code generation.</p>
+                        )}
+                      </>
                     )}
                   </TabsContent>
                 </Tabs>
