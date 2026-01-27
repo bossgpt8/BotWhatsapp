@@ -1,4 +1,3 @@
-import QRCode from "react-qr-code";
 import { motion, AnimatePresence } from "framer-motion";
 import { Wifi, WifiOff, RefreshCw, Smartphone, Hash, Copy } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
@@ -97,7 +96,11 @@ export function StatusCard({ status, qr, pairingCode, uptime }: StatusCardProps)
                 exit={{ opacity: 0 }}
                 className="bg-white p-2 rounded-xl"
               >
-                <QRCode value={qr} size={180} />
+                <img 
+                  src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(qr)}`}
+                  alt="WhatsApp QR Code"
+                  className="w-[180px] h-[180px]"
+                />
               </motion.div>
             ) : (
               <motion.div 

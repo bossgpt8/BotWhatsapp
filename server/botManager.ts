@@ -47,17 +47,11 @@ export class BotManager {
     this.log("info", "Starting Boss Bot...");
 
     try {
-      const settings = await storage.getSettings();
-      const ownerNumber = settings.ownerNumber || '2349164898577';
-      
-      // Ensure we are working with fresh state for every start
+      // Clear session for fresh connection to get new QR/pairing code
       if (fs.existsSync(this.authDir)) {
-        // Only clear if we are requesting a new pairing code to avoid losing active sessions
-        if (phoneNumber) {
-          this.log("info", "Clearing previous session for new pairing...");
-          fs.rmSync(this.authDir, { recursive: true, force: true });
-          fs.mkdirSync(this.authDir, { recursive: true });
-        }
+        this.log("info", "Clearing previous session for fresh connection...");
+        fs.rmSync(this.authDir, { recursive: true, force: true });
+        fs.mkdirSync(this.authDir, { recursive: true });
       }
 
       const { state, saveCreds } = await useMultiFileAuthState(this.authDir);
@@ -65,7 +59,7 @@ export class BotManager {
 
       this.sock = makeWASocket({
         version,
-        logger: pino({ level: "debug" }) as any,
+        logger: pino({ level: "silent" }) as any,
         printQRInTerminal: false,
         auth: {
           creds: state.creds,
@@ -73,7 +67,6 @@ export class BotManager {
         },
         browser: ["BOSS UNIT", "Chrome", "20.0.04"],
         generateHighQualityLinkPreview: true,
-        // Anti-ban safety: random delays and real-looking device
         msgRetryCounterCache: new Map() as any,
         defaultQueryTimeoutMs: 60000,
         connectTimeoutMs: 60000,
@@ -83,41 +76,38 @@ export class BotManager {
         retryRequestDelayMs: 5000,
       });
 
-      // Automatically register the owner number if not registered
-      if (!this.sock.authState.creds.registered && !phoneNumber) {
-        this.log("info", `Auto-pairing with owner number: ${ownerNumber}`);
-        phoneNumber = ownerNumber;
-      }
-
       // Store phone number for use in connection handler
       const targetPhoneNumber = phoneNumber;
       
       this.sock.ev.on("creds.update", saveCreds);
       
-      // Request pairing code once we detect the connection is ready
-      if (targetPhoneNumber && !this.sock.authState.creds.registered) {
-        this.log("info", `Will request pairing code for ${targetPhoneNumber} once connected...`);
+      // Request pairing code once WebSocket is ready (only if phone number provided)
+      if (targetPhoneNumber) {
+        this.log("info", `Will request pairing code for ${targetPhoneNumber}...`);
         
-        // Wait for connection to be established, then request pairing code
-        const requestPairingOnce = async () => {
+        // Wait for WebSocket to be fully initialized before requesting pairing code
+        const requestPairingCode = async () => {
           try {
             if (this.sock && !this.sock.authState.creds.registered) {
               this.log("info", "Requesting pairing code from WhatsApp...");
               const code = await this.sock.requestPairingCode(targetPhoneNumber);
               if (code) {
                 this.pairingCode = code;
-                this.log("info", `Pairing code: ${this.pairingCode}`);
+                this.log("info", `Pairing code generated: ${this.pairingCode}`);
                 this.log("info", "Go to WhatsApp > Settings > Linked Devices > Link a Device > Link with phone number");
                 this.qr = null;
               }
             }
           } catch (err: any) {
             this.log("error", `Failed to get pairing code: ${err.message || err}`);
+            this.status = "error";
           }
         };
         
-        // Use a longer delay to ensure WebSocket is fully initialized
-        setTimeout(requestPairingOnce, 8000);
+        // Wait for connection to establish before requesting pairing code
+        setTimeout(requestPairingCode, 5000);
+      } else {
+        this.log("info", "Waiting for QR code from WhatsApp...");
       }
 
       // Handle pairing successes to update the owner number dynamically
@@ -133,9 +123,11 @@ export class BotManager {
           }
         }
 
-        if (qr && !phoneNumber && !this.sock?.authState.creds.registered) {
+        // Generate QR code only if no phone number was provided (QR auth mode)
+        if (qr && !targetPhoneNumber) {
           this.qr = qr;
-          this.log("info", "QR Code generated. Scan to connect.");
+          this.pairingCode = null;
+          this.log("info", "QR Code generated. Scan with WhatsApp to connect.");
         }
 
         if (connection === "close") {

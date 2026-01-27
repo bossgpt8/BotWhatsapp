@@ -74,22 +74,60 @@ export default function Home() {
                     <TabsTrigger value="pairing" className="rounded-lg data-[state=active]:bg-primary data-[state=active]:text-white">PAIRING CODE</TabsTrigger>
                   </TabsList>
                   <TabsContent value="qr" className="pt-8 text-center flex flex-col items-center justify-center">
-                    {status?.qr ? (
-                      <div className="bg-white p-4 rounded-xl mb-4 shadow-2xl shadow-primary/20">
-                         <div className="w-48 h-48 bg-gray-100 flex items-center justify-center rounded">
-                            {/* In a real scenario, you'd use a QR component here. Since it's a string from Baileys, we display it or a placeholder */}
-                            <span className="text-[10px] text-black font-mono break-all p-2">{status.qr}</span>
-                         </div>
-                         <p className="mt-4 text-xs font-bold text-black uppercase tracking-widest">Scan with WhatsApp</p>
+                    {botStatus === "starting" && !status?.qr ? (
+                      <div className="py-12 flex flex-col items-center justify-center gap-4">
+                        <div className="w-16 h-16 border-4 border-primary/30 border-t-primary rounded-full animate-spin" />
+                        <p className="text-primary text-sm font-bold uppercase tracking-widest animate-pulse">Generating QR Code...</p>
+                        <p className="text-muted-foreground text-xs">This may take 10-15 seconds</p>
+                      </div>
+                    ) : status?.qr ? (
+                      <div className="flex flex-col items-center gap-4">
+                        <div className="bg-white p-4 rounded-xl shadow-2xl shadow-primary/20">
+                          <img 
+                            src={`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(status.qr)}`} 
+                            alt="WhatsApp QR Code"
+                            className="w-48 h-48"
+                          />
+                        </div>
+                        <p className="text-xs font-bold text-primary uppercase tracking-widest">Scan with WhatsApp</p>
+                        <p className="text-[10px] text-muted-foreground">Open WhatsApp → Linked Devices → Link a Device → Scan this QR</p>
                       </div>
                     ) : (
-                      <div className="py-12 border-2 border-dashed border-white/10 rounded-2xl">
-                        <p className="text-muted-foreground text-sm px-8">Scan the QR code displayed here to authenticate. If not visible, click Initialize.</p>
+                      <div className="py-8 flex flex-col items-center gap-6">
+                        <div className="w-24 h-24 rounded-full bg-primary/10 flex items-center justify-center border-2 border-dashed border-primary/30">
+                          <Smartphone className="w-10 h-10 text-primary/50" />
+                        </div>
+                        <div className="space-y-2">
+                          <p className="text-muted-foreground text-sm">Click below to generate a QR code for linking</p>
+                        </div>
+                        <button
+                          onClick={() => executeAction({ action: "start" })}
+                          disabled={isPending}
+                          className="cyber-button px-10 py-3 text-lg font-bold"
+                        >
+                          {isPending ? (
+                            <span className="flex items-center gap-2">
+                              <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                              Connecting...
+                            </span>
+                          ) : (
+                            <span className="flex items-center gap-2">
+                              <Play className="w-5 h-5" />
+                              Generate QR Code
+                            </span>
+                          )}
+                        </button>
                       </div>
                     )}
                   </TabsContent>
                   <TabsContent value="pairing" className="pt-8 space-y-4">
-                    {status?.pairingCode ? (
+                    {botStatus === "starting" && !status?.pairingCode ? (
+                      <div className="py-12 flex flex-col items-center justify-center gap-4">
+                        <div className="w-16 h-16 border-4 border-primary/30 border-t-primary rounded-full animate-spin" />
+                        <p className="text-primary text-sm font-bold uppercase tracking-widest animate-pulse">Generating Pairing Code...</p>
+                        <p className="text-muted-foreground text-xs">Connecting to WhatsApp servers...</p>
+                      </div>
+                    ) : status?.pairingCode ? (
                       <div className="space-y-6">
                         <div className="bg-primary/10 border border-primary/30 rounded-xl p-6 text-center">
                           <p className="text-muted-foreground text-xs uppercase tracking-widest mb-2 font-bold">Your Pairing Code</p>
@@ -118,16 +156,20 @@ export default function Home() {
                           />
                           <button
                             onClick={() => executeAction({ action: "start", phoneNumber: phone })}
-                            disabled={isPending || !phone || botStatus === "starting"}
+                            disabled={isPending || !phone}
                             className="cyber-button whitespace-nowrap px-8"
                           >
-                            {botStatus === "starting" ? "Generating..." : "Generate Code"}
+                            {isPending ? (
+                              <span className="flex items-center gap-2">
+                                <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                                Connecting...
+                              </span>
+                            ) : (
+                              "Generate Code"
+                            )}
                           </button>
                         </div>
                         <p className="text-[10px] text-muted-foreground italic font-medium uppercase tracking-wider">Format: country code + number (e.g. 2349015613510)</p>
-                        {botStatus === "starting" && (
-                          <p className="text-xs text-primary animate-pulse">Connecting to WhatsApp... Please wait 15-20 seconds for code generation.</p>
-                        )}
                       </>
                     )}
                   </TabsContent>
