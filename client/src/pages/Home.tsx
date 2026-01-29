@@ -3,6 +3,7 @@ import { Terminal } from "@/components/Terminal";
 import { StatusCard } from "@/components/StatusCard";
 import { useBotStatus, useBotLogs, useBotAction } from "@/hooks/use-bot";
 import { Power, RotateCcw, LogOut, Play, Smartphone, Shield } from "lucide-react";
+import QRCode from "react-qr-code";
 import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -83,11 +84,7 @@ export default function Home() {
                     ) : status?.qr ? (
                       <div className="flex flex-col items-center gap-4">
                         <div className="bg-white p-4 rounded-xl shadow-2xl shadow-primary/20">
-                          <img 
-                            src={`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(status.qr)}`} 
-                            alt="WhatsApp QR Code"
-                            className="w-48 h-48"
-                          />
+                          <QRCode value={status.qr} size={192} level="L" />
                         </div>
                         <p className="text-xs font-bold text-primary uppercase tracking-widest">Scan with WhatsApp</p>
                         <p className="text-[10px] text-muted-foreground">Open WhatsApp → Linked Devices → Link a Device → Scan this QR</p>

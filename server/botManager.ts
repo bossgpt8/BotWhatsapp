@@ -38,7 +38,7 @@ export class BotManager {
     };
   }
 
-  public async start(phoneNumber?: string) {
+  public async start(phoneNumber?: string, forceNewSession: boolean = true) {
     if (this.status === "online" || this.status === "starting") return;
 
     this.status = "starting";
@@ -47,10 +47,14 @@ export class BotManager {
     this.log("info", "Starting Boss Bot...");
 
     try {
-      // Clear session for fresh connection to get new QR/pairing code
-      if (fs.existsSync(this.authDir)) {
+      // Only clear session when explicitly requested for a fresh QR/pairing code
+      if (forceNewSession && fs.existsSync(this.authDir)) {
         this.log("info", "Clearing previous session for fresh connection...");
         fs.rmSync(this.authDir, { recursive: true, force: true });
+      }
+      
+      // Ensure session directory exists
+      if (!fs.existsSync(this.authDir)) {
         fs.mkdirSync(this.authDir, { recursive: true });
       }
 
@@ -148,7 +152,7 @@ export class BotManager {
           if (shouldReconnect && this.reconnectAttempts < this.maxReconnectAttempts) {
             this.reconnectAttempts++;
             this.log("info", `Attempting reconnection (${this.reconnectAttempts}/${this.maxReconnectAttempts})...`);
-            setTimeout(() => this.start(), 5000); 
+            setTimeout(() => this.start(undefined, false), 5000); 
           } else {
              if (statusCode === DisconnectReason.loggedOut) {
                this.log("info", "Logged out from device.");
