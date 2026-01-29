@@ -40,35 +40,31 @@ async function getYupraVideoByUrl(youtubeUrl) {
 async function getOkatsuVideoByUrl(youtubeUrl) {
     const apiUrl = `https://okatsu-rolezapiiz.vercel.app/downloader/ytmp4?url=${encodeURIComponent(youtubeUrl)}`;
     const res = await tryRequest(() => axios.get(apiUrl, AXIOS_DEFAULTS));
-    // shape: { status, creator, url, result: { status, title, mp4 } }
     if (res?.data?.result?.mp4) {
         return { download: res.data.result.mp4, title: res.data.result.title };
     }
     throw new Error('Okatsu ytmp4 returned no mp4');
 }
 
-async function videoCommand(sock, chatId, message) {
+async function videoCommand(sock, chatId, senderId, mentionedJids, message, args) {
     try {
-        const text = message.message?.conversation || message.message?.extendedTextMessage?.text;
-        const searchQuery = text.split(' ').slice(1).join(' ').trim();
-        
+        const searchQuery = args && args.length > 0 ? args.join(' ').trim() : '';
         
         if (!searchQuery) {
-            await sock.sendMessage(chatId, { text: 'What video do you want to download?' }, { quoted: message });
+            await sock.sendMessage(chatId, { text: '🎬 What video do you want to download?\n\nUsage: .video <video name or URL>' }, { quoted: message });
             return;
         }
 
-        // Determine if input is a YouTube link
         let videoUrl = '';
         let videoTitle = '';
         let videoThumbnail = '';
+        
         if (searchQuery.startsWith('http://') || searchQuery.startsWith('https://')) {
             videoUrl = searchQuery;
         } else {
-            // Search YouTube for the video
             const { videos } = await yts(searchQuery);
             if (!videos || videos.length === 0) {
-                await sock.sendMessage(chatId, { text: 'No videos found!' }, { quoted: message });
+                await sock.sendMessage(chatId, { text: '❌ No videos found!' }, { quoted: message });
                 return;
             }
             videoUrl = videos[0].url;
@@ -76,7 +72,6 @@ async function videoCommand(sock, chatId, message) {
             videoThumbnail = videos[0].thumbnail;
         }
 
-        // Send thumbnail immediately
         try {
             const ytId = (videoUrl.match(/(?:youtu\.be\/|v=)([a-zA-Z0-9_-]{11})/) || [])[1];
             const thumb = videoThumbnail || (ytId ? `https://i.ytimg.com/vi/${ytId}/sddefault.jpg` : undefined);
@@ -84,28 +79,31 @@ async function videoCommand(sock, chatId, message) {
             if (thumb) {
                 await sock.sendMessage(chatId, {
                     image: { url: thumb },
-                    caption: `*${captionTitle}*\nDownloading...`
+                    caption: `*${captionTitle}*\n⏳ Downloading...`
                 }, { quoted: message });
             }
-        } catch (e) { console.error('[VIDEO] thumb error:', e?.message || e); }
-        
+        } catch (e) {}
 
-        // Validate YouTube URL
         let urls = videoUrl.match(/(?:https?:\/\/)?(?:youtu\.be\/|(?:www\.|m\.)?youtube\.com\/(?:watch\?v=|v\/|embed\/|shorts\/|playlist\?list=)?)([a-zA-Z0-9_-]{11})/gi);
         if (!urls) {
-            await sock.sendMessage(chatId, { text: 'This is not a valid YouTube link!' }, { quoted: message });
+            await sock.sendMessage(chatId, { text: '❌ This is not a valid YouTube link!' }, { quoted: message });
             return;
         }
 
-        // Get video: try Yupra first, then Okatsu fallback
         let videoData;
         try {
             videoData = await getYupraVideoByUrl(videoUrl);
         } catch (e1) {
-            videoData = await getOkatsuVideoByUrl(videoUrl);
+            try {
+                videoData = await getOkatsuVideoByUrl(videoUrl);
+            } catch (e2) {
+                await sock.sendMessage(chatId, { 
+                    text: `🎬 *${videoTitle || 'Video'}*\n\n📎 Link: ${videoUrl}\n\n❌ Video download APIs are currently unavailable.`
+                }, { quoted: message });
+                return;
+            }
         }
 
-        // Send video directly using the download URL
         await sock.sendMessage(chatId, {
             video: { url: videoData.download },
             mimetype: 'video/mp4',
@@ -113,11 +111,10 @@ async function videoCommand(sock, chatId, message) {
             caption: `*${videoData.title || videoTitle || 'Video'}*\n\n> *_Downloaded by Boss MD_*`
         }, { quoted: message });
 
-
     } catch (error) {
         console.error('[VIDEO] Command Error:', error?.message || error);
-        await sock.sendMessage(chatId, { text: 'Download failed: ' + (error?.message || 'Unknown error') }, { quoted: message });
+        await sock.sendMessage(chatId, { text: '❌ Download failed: ' + (error?.message || 'Unknown error') }, { quoted: message });
     }
 }
 
-module.exports = videoCommand; 
+module.exports = videoCommand;

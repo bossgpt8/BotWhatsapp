@@ -25,6 +25,16 @@ const COMMAND_ALIASES: Record<string, string> = {
   "add": "promote",
   "del": "delete",
   "d": "delete",
+  "public": "mode",
+  "private": "mode",
+  "pub": "mode",
+  "priv": "mode",
+  "audio": "song",
+  "mp3": "song",
+  "vid": "video",
+  "mp4": "video",
+  "yt": "play",
+  "music": "play",
 };
 
 // Load commands on module initialization
@@ -110,8 +120,14 @@ export async function handleCommand(sock: WASocket, msg: proto.IWebMessageInfo) 
   if (!commandName) return;
 
   // Resolve command aliases
+  const originalCommand = commandName;
   if (COMMAND_ALIASES[commandName]) {
     commandName = COMMAND_ALIASES[commandName];
+    
+    // For mode aliases, pass the original command as the first argument
+    if (commandName === "mode" && (originalCommand === "public" || originalCommand === "private" || originalCommand === "pub" || originalCommand === "priv")) {
+      args.unshift(originalCommand);
+    }
   }
 
   // Extract mentioned JIDs from the message

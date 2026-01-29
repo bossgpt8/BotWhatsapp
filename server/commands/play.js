@@ -1,48 +1,66 @@
 const yts = require('yt-search');
 const axios = require('axios');
 
-async function playCommand(sock, chatId, message) {
+async function playCommand(sock, chatId, senderId, mentionedJids, message, args) {
     try {
-        const text = message.message?.conversation || message.message?.extendedTextMessage?.text;
-        const searchQuery = text.split(' ').slice(1).join(' ').trim();
+        const searchQuery = args && args.length > 0 ? args.join(' ').trim() : '';
         
         if (!searchQuery) {
             return await sock.sendMessage(chatId, { 
-                text: "What song do you want to download?"
-            });
+                text: "🎵 What song do you want to download?\n\nUsage: .play <song name>"
+            }, { quoted: message });
         }
 
-        // Search for the song
         const { videos } = await yts(searchQuery);
         if (!videos || videos.length === 0) {
             return await sock.sendMessage(chatId, { 
-                text: "No songs found!"
-            });
+                text: "❌ No songs found for: " + searchQuery
+            }, { quoted: message });
         }
 
-        // Send loading message
         await sock.sendMessage(chatId, {
-            text: "_Please wait your download is in progress_"
-        });
+            text: "⏳ _Please wait, your download is in progress..._"
+        }, { quoted: message });
 
-        // Get the first video result
         const video = videos[0];
         const urlYt = video.url;
 
-        // Fetch audio data from API
-        const response = await axios.get(`https://apis-keith.vercel.app/download/dlmp3?url=${urlYt}`);
-        const data = response.data;
+        const apis = [
+            `https://apis-keith.vercel.app/download/dlmp3?url=${encodeURIComponent(urlYt)}`,
+            `https://api.lolhuman.xyz/api/ytaudio?apikey=free&url=${encodeURIComponent(urlYt)}`,
+            `https://itzpire.com/download/yt-mp3?url=${encodeURIComponent(urlYt)}`
+        ];
 
-        if (!data || !data.status || !data.result || !data.result.downloadUrl) {
-            return await sock.sendMessage(chatId, { 
-                text: "Failed to fetch audio from the API. Please try again later."
-            });
+        let audioUrl = null;
+        let title = video.title;
+
+        for (const apiUrl of apis) {
+            try {
+                const response = await axios.get(apiUrl, { timeout: 30000 });
+                const data = response.data;
+                
+                if (data.result?.downloadUrl) {
+                    audioUrl = data.result.downloadUrl;
+                    title = data.result.title || title;
+                    break;
+                } else if (data.result?.link) {
+                    audioUrl = data.result.link;
+                    break;
+                } else if (data.link) {
+                    audioUrl = data.link;
+                    break;
+                }
+            } catch (e) {
+                continue;
+            }
         }
 
-        const audioUrl = data.result.downloadUrl;
-        const title = data.result.title;
+        if (!audioUrl) {
+            return await sock.sendMessage(chatId, { 
+                text: `🎵 *${title}*\n\n📎 Link: ${urlYt}\n\n❌ Audio download APIs are currently unavailable. Please try the link directly.`
+            }, { quoted: message });
+        }
 
-        // Send the audio
         await sock.sendMessage(chatId, {
             audio: { url: audioUrl },
             mimetype: "audio/mpeg",
@@ -50,14 +68,11 @@ async function playCommand(sock, chatId, message) {
         }, { quoted: message });
 
     } catch (error) {
-        console.error('Error in song2 command:', error);
+        console.error('Error in play command:', error);
         await sock.sendMessage(chatId, { 
-            text: "Download failed. Please try again later."
-        });
+            text: "❌ Download failed. Please try again later."
+        }, { quoted: message });
     }
 }
 
-module.exports = playCommand; 
-
-/*Powered by KNIGHT-BOT*
-*Credits to Keith MD*`*/
+module.exports = playCommand;
