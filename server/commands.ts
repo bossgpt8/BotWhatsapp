@@ -12,6 +12,21 @@ const require = createRequire(import.meta.url);
 const COMMANDS_DIR = path.join(__dirname, "commands");
 const loadedCommands = new Map<string, Function>();
 
+const COMMAND_ALIASES: Record<string, string> = {
+  "vv": "viewonce",
+  "vo": "viewonce",
+  "menu": "help",
+  "s": "sticker",
+  "st": "sticker",
+  "tg": "tagall",
+  "ht": "hidetag",
+  "rm": "kick",
+  "remove": "kick",
+  "add": "promote",
+  "del": "delete",
+  "d": "delete",
+};
+
 // Load commands on module initialization
 function initCommands() {
   if (fs.existsSync(COMMANDS_DIR)) {
@@ -91,8 +106,19 @@ export async function handleCommand(sock: WASocket, msg: proto.IWebMessageInfo) 
   }
 
   const args = content.slice(prefix.length).trim().split(/\s+/);
-  const commandName = args.shift()?.toLowerCase();
+  let commandName = args.shift()?.toLowerCase();
   if (!commandName) return;
+
+  // Resolve command aliases
+  if (COMMAND_ALIASES[commandName]) {
+    commandName = COMMAND_ALIASES[commandName];
+  }
+
+  // Extract mentioned JIDs from the message
+  const mentionedJids = msg.message?.extendedTextMessage?.contextInfo?.mentionedJid || [];
+  
+  // Extract quoted participant if replying to a message
+  const quotedParticipant = msg.message?.extendedTextMessage?.contextInfo?.participant;
 
   // 1. Try dynamic commands first
   if (loadedCommands.has(commandName)) {
@@ -102,7 +128,8 @@ export async function handleCommand(sock: WASocket, msg: proto.IWebMessageInfo) 
       console.log(`[DEBUG] Calling dynamic command function for: ${commandName}`);
       
       if (typeof cmdFunc === 'function') {
-        await (cmdFunc as any)(sock, remoteJid, msg, args);
+        // Pass comprehensive parameters that most commands need
+        await (cmdFunc as any)(sock, remoteJid, sender, mentionedJids, msg, args, quotedParticipant);
         return;
       }
     } catch (err) {
