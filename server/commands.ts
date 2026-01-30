@@ -46,10 +46,10 @@ function initCommands() {
         const commandName = path.basename(file, ".js");
         const filePath = path.join(COMMANDS_DIR, file);
         
-        // Use require for the JS files as they are likely CommonJS
+        // Clear cache to reload fresh
+        delete require.cache[require.resolve(filePath)];
         const cmdModule = require(filePath);
         
-        // Improved command resolution logic
         let cmdFunc = null;
         if (typeof cmdModule === 'function') {
           cmdFunc = cmdModule;
@@ -58,7 +58,6 @@ function initCommands() {
         } else if (cmdModule.default && typeof cmdModule.default === 'function') {
           cmdFunc = cmdModule.default;
         } else {
-          // Look for any function that might be the command handler
           const possibleFunc = Object.values(cmdModule).find(v => typeof v === 'function');
           if (possibleFunc) {
             cmdFunc = possibleFunc;
@@ -75,6 +74,29 @@ function initCommands() {
         console.error(`Failed to load command ${file}:`, err);
       }
     }
+  }
+}
+
+// Check if bot is in private mode
+function isPrivateMode(): boolean {
+  try {
+    const modeFile = path.join(process.cwd(), 'data', 'messageCount.json');
+    if (fs.existsSync(modeFile)) {
+      const data = JSON.parse(fs.readFileSync(modeFile, 'utf-8'));
+      return data.isPublic === false;
+    }
+  } catch (e) {}
+  return false;
+}
+
+// Check if sender is owner or sudo
+async function checkIsOwner(senderId: string, sock: WASocket, chatId: string): Promise<boolean> {
+  try {
+    const isOwnerOrSudo = require('./lib/isOwner');
+    return await isOwnerOrSudo(senderId, sock, chatId);
+  } catch (e) {
+    console.error('Error checking owner:', e);
+    return false;
   }
 }
 
@@ -101,7 +123,6 @@ export async function handleCommand(sock: WASocket, msg: proto.IWebMessageInfo) 
   const prefix = "."; 
   if (!content.startsWith(prefix)) {
     // Handle chatbot response if enabled (for non-commands)
-    // Chatbot should ignore its own messages to avoid loops, unless it's a mention
     if (isFromMe) return;
 
     try {
@@ -127,6 +148,17 @@ export async function handleCommand(sock: WASocket, msg: proto.IWebMessageInfo) 
     // For mode aliases, pass the original command as the first argument
     if (commandName === "mode" && (originalCommand === "public" || originalCommand === "private" || originalCommand === "pub" || originalCommand === "priv")) {
       args.unshift(originalCommand);
+    }
+  }
+
+  // PRIVATE MODE CHECK - Block non-owners if bot is in private mode
+  if (isPrivateMode() && !isFromMe) {
+    const isOwner = await checkIsOwner(sender, sock, remoteJid);
+    if (!isOwner) {
+      await sock.sendMessage(remoteJid, { 
+        text: "🔒 *Bot is in private mode*\n\nOnly the owner can use commands right now." 
+      }, { quoted: msg });
+      return;
     }
   }
 
@@ -156,31 +188,6 @@ export async function handleCommand(sock: WASocket, msg: proto.IWebMessageInfo) 
 
   // 2. Core Commands / Fallbacks
   switch (commandName) {
-    case "ping":
-      await sock.sendMessage(remoteJid, { text: "Pong! 🏓 Bot is active and running." });
-      await storage.addLog("info", `Command 'ping' triggered by ${sender}`);
-      break;
-
-    case "alive":
-      await sock.sendMessage(remoteJid, { text: "*BOSS BOT IS ALIVE* 🤖\n\nOwner: Israel\nStatus: Online\nType: .menu to see commands" });
-      await storage.addLog("info", `Command 'alive' triggered by ${sender}`);
-      break;
-
-    case "help":
-    case "menu":
-      try {
-        const helpModule = require("./commands/help.js");
-        if (typeof helpModule === 'function') {
-          await helpModule(sock, remoteJid, msg, args);
-        } else if (helpModule.execute) {
-          await helpModule.execute(sock, remoteJid, msg, args);
-        }
-        await storage.addLog("info", `Command '${commandName}' triggered by ${sender}`);
-      } catch (err) {
-        console.error("Error loading help command:", err);
-      }
-      break;
-
     case "hi":
     case "hello":
       await sock.sendPresenceUpdate('composing', remoteJid);
@@ -198,16 +205,6 @@ export async function handleCommand(sock: WASocket, msg: proto.IWebMessageInfo) 
     case "status":
       const settings = await storage.getSettings();
       await sock.sendMessage(remoteJid, { text: `Bot Name: ${settings.botName}\nStatus: Online 🚀` });
-      break;
-
-    case "owner":
-      try {
-        const ownerModule = require("./commands/owner.js");
-        await ownerModule(sock, remoteJid, msg, args);
-      } catch (err) {
-        const settingsOwner = await storage.getSettings();
-        await sock.sendMessage(remoteJid, { text: `Owner Number: ${settingsOwner.ownerNumber}\nDeveloped by Boss Unit.` });
-      }
       break;
   }
 }

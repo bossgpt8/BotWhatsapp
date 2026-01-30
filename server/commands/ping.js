@@ -1,5 +1,6 @@
-const os = require('os');
 const settings = require('../settings.js');
+
+const BOT_IMAGE = "https://raw.githubusercontent.com/bossgpt8/Boss-Unit-bot/refs/heads/main/file_00000000055471f494730c8bc5e74b5a.png";
 
 function formatTime(seconds) {
     const days = Math.floor(seconds / (24 * 60 * 60));
@@ -18,41 +19,31 @@ function formatTime(seconds) {
     return time.trim();
 }
 
-async function pingCommand(sock, chatId, message) {
+async function pingCommand(sock, chatId, senderId, mentionedJids, message, args) {
     try {
         const start = Date.now();
+        await sock.sendPresenceUpdate('composing', chatId);
         const end = Date.now();
-        const ping = Math.round((end - start) / 2);
+        const ping = end - start;
 
         const uptimeInSeconds = process.uptime();
         const uptimeFormatted = formatTime(uptimeInSeconds);
 
-        const botInfo = `
-╭━━〔 ⚔️ *BOSS UNIT* ⚔️ 〕━━╮
+        const botInfo = `╭━━〔 ⚔️ *BOSS UNIT* ⚔️ 〕━━╮
 ┃ 🚀 *LATENCY*  : \`${ping} ms\`
 ┃ ⏱️ *UPTIME*   : \`${uptimeFormatted}\`
 ┃ 🔖 *VERSION*  : \`v${settings.version}\`
 ┃ 🛡️ *STATUS*   : \`Operational\`
-╰━━━━━━━━━━━━━━━━━━━╯`.trim();
+╰━━━━━━━━━━━━━━━━━━━╯`;
 
-        // Reply with a more stylish format
         await sock.sendMessage(chatId, { 
-            text: botInfo,
-            contextInfo: {
-                externalAdReply: {
-                    title: "BOSS UNIT SYSTEM",
-                    body: "Boss Bot-MD Status",
-                    mediaType: 1,
-                    renderLargerThumbnail: false,
-                    thumbnailUrl: "https://files.catbox.moe/p94pgh.jpg",
-                    sourceUrl: "https://github.com/BossUnit"
-                }
-            }
+            image: { url: BOT_IMAGE },
+            caption: botInfo
         }, { quoted: message });
 
     } catch (error) {
         console.error('Error in ping command:', error);
-        await sock.sendMessage(chatId, { text: '❌ Failed to get bot status.' });
+        await sock.sendMessage(chatId, { text: '❌ Failed to get bot status: ' + error.message }, { quoted: message });
     }
 }
 
