@@ -1,6 +1,6 @@
 const fetch = require('node-fetch');
 
-async function dareCommand(sock, chatId, message) {
+async function dareCommand(sock, chatId, senderId, mentionedJids, message, args) {
     try {
         const dares = [
             "Do a dance for 30 seconds and send a video.",
@@ -23,15 +23,7 @@ async function dareCommand(sock, chatId, message) {
         const dareMessage = dares[Math.floor(Math.random() * dares.length)];
 
         await sock.sendMessage(chatId, { 
-            text: `╭━━〔 🔥 *DARE* 〕━━╮\n\n${dareMessage}\n\n╰━━━━━━━━━━━━━━━╯`,
-            contextInfo: {
-                externalAdReply: {
-                    title: "BOSS UNIT - DARE",
-                    body: "No backing out now!",
-                    thumbnailUrl: "https://files.catbox.moe/p94pgh.jpg",
-                    mediaType: 1
-                }
-            }
+            text: `╭━━〔 🔥 *DARE* 〕━━╮\n\n${dareMessage}\n\n╰━━━━━━━━━━━━━━━╯`
         }, { quoted: message });
     } catch (error) {
         console.error('Error in dare command:', error);
@@ -39,4 +31,4 @@ async function dareCommand(sock, chatId, message) {
     }
 }
 
-module.exports = { dareCommand };
+module.exports = dareCommand;

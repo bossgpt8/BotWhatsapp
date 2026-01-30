@@ -1,7 +1,9 @@
 const fs = require('fs');
 const path = require('path');
+const fetch = require('node-fetch');
 
 const USER_GROUP_DATA = path.join(__dirname, '../data/userGroupData.json');
+const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY;
 
 const chatMemory = {
     messages: new Map(),
@@ -91,10 +93,7 @@ async function handleChatbotCommand(sock, chatId, senderId, mentionedJids, messa
 
     if (match === 'off') {
         await showTyping(sock, chatId);
-        if (!data.chatbot[chatId]) {
-            return sock.sendMessage(chatId, { text: '*Chatbot is already disabled for this chat*' }, { quoted: message });
-        }
-        delete data.chatbot[chatId];
+        data.chatbot[chatId] = false;
         saveUserGroupData(data);
         return sock.sendMessage(chatId, { text: '*Chatbot has been disabled for this chat*' }, { quoted: message });
     }
@@ -107,7 +106,17 @@ async function handleChatbotResponse(sock, chatId, message, userMessage, senderI
     const data = loadUserGroupData();
     const isPrivate = !chatId.endsWith('@g.us');
     
-    if (!isPrivate && !data.chatbot[chatId]) return;
+    // CHECK IF CHATBOT IS ENABLED FOR THIS CHAT
+    // For groups: must be explicitly enabled
+    // For private chats: must be explicitly enabled (chatbot[chatId] === true)
+    if (data.chatbot[chatId] === false) {
+        return; // Chatbot explicitly disabled
+    }
+    
+    // For groups, chatbot must be enabled (true). For private chats, auto-respond if not explicitly disabled
+    if (!isPrivate && !data.chatbot[chatId]) {
+        return; // Group chat and chatbot not enabled
+    }
 
     try {
         const botId = sock.user.id;
@@ -178,62 +187,66 @@ async function handleChatbotResponse(sock, chatId, message, userMessage, senderI
 }
 
 async function getAIResponse(userMessage, userContext) {
-    const systemPrompt = `You are Boss, a friendly and helpful AI assistant. You speak naturally, use emojis occasionally, and are always helpful. Keep responses concise but informative. Previous context: ${userContext.messages?.slice(-5).join(' | ') || 'None'}`;
+    const systemPrompt = `You are Boss, a friendly and helpful AI assistant. You speak naturally, use emojis occasionally, and are always helpful. Keep responses concise but informative.`;
 
-    // Try OpenAI first
-    try {
-        if (process.env.AI_INTEGRATIONS_OPENAI_API_KEY) {
-            const OpenAI = require("openai");
-            const openai = new OpenAI({ 
-                apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY, 
-                baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL || "https://api.openai.com/v1"
-            });
-            
-            const completion = await openai.chat.completions.create({ 
-                model: "gpt-4o-mini", 
-                messages: [
-                    { role: "system", content: systemPrompt },
-                    { role: "user", content: userMessage }
-                ], 
-                max_tokens: 500,
-                temperature: 0.7
-            });
-            
-            const result = completion.choices[0]?.message?.content;
-            if (result) {
-                return `${result.trim()}`;
+    // Try OpenRouter first (qwen 2.5 and llama 3.1 405b)
+    if (OPENROUTER_API_KEY) {
+        const models = [
+            'qwen/qwen-2.5-72b-instruct',
+            'meta-llama/llama-3.1-405b-instruct',
+            'qwen/qwen-2.5-7b-instruct'
+        ];
+        
+        for (const model of models) {
+            try {
+                const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${OPENROUTER_API_KEY}`,
+                        'Content-Type': 'application/json',
+                        'HTTP-Referer': 'https://boss-unit.replit.app',
+                        'X-Title': 'Boss Unit Bot'
+                    },
+                    body: JSON.stringify({
+                        model: model,
+                        messages: [
+                            { role: 'system', content: systemPrompt },
+                            { role: 'user', content: userMessage }
+                        ],
+                        max_tokens: 500,
+                        temperature: 0.7
+                    })
+                });
+
+                const data = await response.json();
+                if (data.choices?.[0]?.message?.content) {
+                    return data.choices[0].message.content.trim();
+                }
+            } catch (e) {
+                console.error(`OpenRouter ${model} error:`, e.message);
+                continue;
             }
         }
-    } catch (e) {
-        console.error('OpenAI error:', e.message);
     }
 
-    // Fallback to free API
-    try {
-        const fetch = require('node-fetch');
-        const response = await fetch("https://api.openai.com/v1/chat/completions", {
-            method: "POST",
-            headers: { 
-                "Authorization": `Bearer ${process.env.AI_INTEGRATIONS_OPENAI_API_KEY}`,
-                "Content-Type": "application/json" 
-            },
-            body: JSON.stringify({ 
-                model: "gpt-3.5-turbo", 
-                messages: [
-                    { role: "system", content: systemPrompt },
-                    { role: "user", content: userMessage }
-                ],
-                max_tokens: 500
-            }),
-            timeout: 30000
-        });
-        
-        const data = await response.json();
-        if (data.choices?.[0]?.message?.content) {
-            return data.choices[0].message.content.trim();
+    // Fallback to free APIs
+    const freeApis = [
+        `https://api.siputzx.my.id/api/ai/gemini-pro?content=${encodeURIComponent(userMessage)}`,
+        `https://vapis.my.id/api/gemini?q=${encodeURIComponent(userMessage)}`,
+        `https://zellapi.autos/ai/chatbot?text=${encodeURIComponent(userMessage)}`
+    ];
+
+    for (const apiUrl of freeApis) {
+        try {
+            const response = await fetch(apiUrl, { timeout: 30000 });
+            const data = await response.json();
+            
+            if (data.message || data.data || data.answer || data.result) {
+                return (data.message || data.data || data.answer || data.result).trim();
+            }
+        } catch (e) {
+            continue;
         }
-    } catch (e) {
-        console.error('Fallback API error:', e.message);
     }
 
     return null;

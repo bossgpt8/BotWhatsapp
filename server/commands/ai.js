@@ -1,5 +1,6 @@
-const axios = require('axios');
 const fetch = require('node-fetch');
+
+const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY;
 
 async function aiCommand(sock, chatId, senderId, mentionedJids, message, args) {
     try {
@@ -7,58 +8,70 @@ async function aiCommand(sock, chatId, senderId, mentionedJids, message, args) {
 
         if (!query) {
             return await sock.sendMessage(chatId, { 
-                text: "Please provide a question.\n\nExample: .ai How are you today?"
+                text: "🤖 *AI Command*\n\nUsage: .ai <your question>\nExample: .ai What is the capital of France?"
             }, { quoted: message });
         }
 
-        await sock.sendMessage(chatId, {
-            react: { text: '🤖', key: message.key }
-        });
+        await sock.sendMessage(chatId, { react: { text: '🤖', key: message.key } });
 
-        // Try OpenAI first if available
-        try {
-            if (process.env.AI_INTEGRATIONS_OPENAI_API_KEY) {
-                const OpenAI = require("openai");
-                const openai = new OpenAI({ 
-                    apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY, 
-                    baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL || "https://api.openai.com/v1"
-                });
-                
-                const completion = await openai.chat.completions.create({ 
-                    model: "gpt-4o-mini", 
-                    messages: [
-                        { role: "system", content: "You are Boss AI, a helpful and friendly assistant. Keep responses concise." },
-                        { role: "user", content: query }
-                    ], 
-                    max_tokens: 1000,
-                    temperature: 0.7
-                });
-                
-                const result = completion.choices[0]?.message?.content;
-                if (result) {
-                    await sock.sendMessage(chatId, { text: result.trim() }, { quoted: message });
-                    return;
+        const systemPrompt = 'You are Boss AI, a helpful and friendly assistant. Keep responses concise and informative.';
+
+        // Try OpenRouter first (qwen 2.5 and llama 3.1 405b)
+        if (OPENROUTER_API_KEY) {
+            const models = [
+                'qwen/qwen-2.5-72b-instruct',
+                'meta-llama/llama-3.1-405b-instruct',
+                'qwen/qwen-2.5-7b-instruct'
+            ];
+            
+            for (const model of models) {
+                try {
+                    const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+                        method: 'POST',
+                        headers: {
+                            'Authorization': `Bearer ${OPENROUTER_API_KEY}`,
+                            'Content-Type': 'application/json',
+                            'HTTP-Referer': 'https://boss-unit.replit.app',
+                            'X-Title': 'Boss Unit Bot'
+                        },
+                        body: JSON.stringify({
+                            model: model,
+                            messages: [
+                                { role: 'system', content: systemPrompt },
+                                { role: 'user', content: query }
+                            ],
+                            max_tokens: 1000,
+                            temperature: 0.7
+                        })
+                    });
+
+                    const data = await response.json();
+                    if (data.choices?.[0]?.message?.content) {
+                        await sock.sendMessage(chatId, { text: data.choices[0].message.content.trim() }, { quoted: message });
+                        return;
+                    }
+                } catch (e) {
+                    console.error(`OpenRouter ${model} error:`, e.message);
+                    continue;
                 }
             }
-        } catch (e) {
-            console.error('OpenAI error:', e.message);
         }
 
         // Fallback to free APIs
-        const apis = [
-            `https://zellapi.autos/ai/chatbot?text=${encodeURIComponent(query)}`,
+        const freeApis = [
+            `https://api.siputzx.my.id/api/ai/gemini-pro?content=${encodeURIComponent(query)}`,
             `https://vapis.my.id/api/gemini?q=${encodeURIComponent(query)}`,
-            `https://api.siputzx.my.id/api/ai/gemini-pro?content=${encodeURIComponent(query)}`
+            `https://zellapi.autos/ai/chatbot?text=${encodeURIComponent(query)}`
         ];
 
-        for (const api of apis) {
+        for (const apiUrl of freeApis) {
             try {
-                const response = await fetch(api, { timeout: 30000 });
+                const response = await fetch(apiUrl, { timeout: 30000 });
                 const data = await response.json();
-
+                
                 if (data.message || data.data || data.answer || data.result) {
                     const answer = data.message || data.data || data.answer || data.result;
-                    await sock.sendMessage(chatId, { text: answer }, { quoted: message });
+                    await sock.sendMessage(chatId, { text: answer.trim() }, { quoted: message });
                     return;
                 }
             } catch (e) {

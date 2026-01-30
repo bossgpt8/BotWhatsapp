@@ -1,13 +1,11 @@
 const axios = require('axios');
 const yts = require('yt-search');
-const fs = require('fs');
-const path = require('path');
 
 const AXIOS_DEFAULTS = {
     timeout: 60000,
     headers: {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-        'Accept': 'application/json, text/plain, */*'
+        'Accept': '*/*'
     }
 };
 
@@ -26,30 +24,52 @@ async function tryRequest(getter, attempts = 3) {
     throw lastError;
 }
 
-async function getYupraDownloadByUrl(youtubeUrl) {
-    const apiUrl = `https://api.yupra.my.id/api/downloader/ytmp3?url=${encodeURIComponent(youtubeUrl)}`;
-    const res = await tryRequest(() => axios.get(apiUrl, AXIOS_DEFAULTS));
-    if (res?.data?.success && res?.data?.data?.download_url) {
-        return {
-            download: res.data.data.download_url,
-            title: res.data.data.title,
-            thumbnail: res.data.data.thumbnail
-        };
+async function downloadAudioBuffer(url) {
+    try {
+        const response = await axios.get(url, {
+            ...AXIOS_DEFAULTS,
+            responseType: 'arraybuffer',
+            maxContentLength: 50 * 1024 * 1024
+        });
+        return Buffer.from(response.data);
+    } catch (e) {
+        throw e;
     }
-    throw new Error('Yupra returned no download');
 }
 
-async function getOkatsuDownloadByUrl(youtubeUrl) {
-    const apiUrl = `https://okatsu-rolezapiiz.vercel.app/downloader/ytmp3?url=${encodeURIComponent(youtubeUrl)}`;
-    const res = await tryRequest(() => axios.get(apiUrl, AXIOS_DEFAULTS));
-    if (res?.data?.dl) {
-        return {
-            download: res.data.dl,
-            title: res.data.title,
-            thumbnail: res.data.thumb
-        };
+async function getAudioDownload(youtubeUrl) {
+    const apis = [
+        async () => {
+            const res = await axios.get(`https://api.yupra.my.id/api/downloader/ytmp3?url=${encodeURIComponent(youtubeUrl)}`, AXIOS_DEFAULTS);
+            if (res?.data?.success && res?.data?.data?.download_url) {
+                return { url: res.data.data.download_url, title: res.data.data.title, thumb: res.data.data.thumbnail };
+            }
+            throw new Error('No data');
+        },
+        async () => {
+            const res = await axios.get(`https://okatsu-rolezapiiz.vercel.app/downloader/ytmp3?url=${encodeURIComponent(youtubeUrl)}`, AXIOS_DEFAULTS);
+            if (res?.data?.dl) {
+                return { url: res.data.dl, title: res.data.title, thumb: res.data.thumb };
+            }
+            throw new Error('No data');
+        },
+        async () => {
+            const res = await axios.get(`https://api.siputzx.my.id/api/d/ytmp3?url=${encodeURIComponent(youtubeUrl)}`, AXIOS_DEFAULTS);
+            if (res?.data?.data?.dl) {
+                return { url: res.data.data.dl, title: res.data.data.title };
+            }
+            throw new Error('No data');
+        }
+    ];
+
+    for (const api of apis) {
+        try {
+            return await tryRequest(api);
+        } catch (e) {
+            continue;
+        }
     }
-    throw new Error('Okatsu ytmp3 returned no download');
+    throw new Error('All APIs failed');
 }
 
 async function songCommand(sock, chatId, senderId, mentionedJids, message, args) {
@@ -57,13 +77,13 @@ async function songCommand(sock, chatId, senderId, mentionedJids, message, args)
         const searchQuery = args && args.length > 0 ? args.join(' ').trim() : '';
         
         if (!searchQuery) {
-            await sock.sendMessage(chatId, { text: '🎵 What song do you want to download?\n\nUsage: .song <song name or YouTube link>' }, { quoted: message });
+            await sock.sendMessage(chatId, { text: '🎵 *Song Downloader*\n\nUsage: .song <song name or YouTube link>\nExample: .song Calm Down by Rema' }, { quoted: message });
             return;
         }
 
         let video;
         if (searchQuery.includes('youtube.com') || searchQuery.includes('youtu.be')) {
-            video = { url: searchQuery, title: 'Song', thumbnail: null };
+            video = { url: searchQuery, title: 'Song', thumbnail: null, timestamp: 'N/A' };
         } else {
             const search = await yts(searchQuery);
             if (!search || !search.videos.length) {
@@ -76,38 +96,41 @@ async function songCommand(sock, chatId, senderId, mentionedJids, message, args)
         if (video.thumbnail) {
             await sock.sendMessage(chatId, {
                 image: { url: video.thumbnail },
-                caption: `🎵 Downloading: *${video.title}*\n⏱ Duration: ${video.timestamp || 'N/A'}`
+                caption: `🎵 Downloading: *${video.title}*\n⏱ Duration: ${video.timestamp || video.duration?.timestamp || 'N/A'}`
             }, { quoted: message });
         } else {
             await sock.sendMessage(chatId, { text: `🎵 Downloading: *${video.title}*...` }, { quoted: message });
         }
 
-        let audioData;
         try {
-            audioData = await getYupraDownloadByUrl(video.url);
-        } catch (e1) {
-            try {
-                audioData = await getOkatsuDownloadByUrl(video.url);
-            } catch (e2) {
-                await sock.sendMessage(chatId, { 
-                    text: `🎵 *${video.title}*\n\n📎 Link: ${video.url}\n\n❌ Audio download APIs are currently unavailable.`
-                }, { quoted: message });
-                return;
+            const audioData = await getAudioDownload(video.url);
+            const audioUrl = audioData.url;
+
+            // Download the audio as buffer first
+            const audioBuffer = await downloadAudioBuffer(audioUrl);
+            
+            if (!audioBuffer || audioBuffer.length < 1000) {
+                throw new Error('Audio buffer too small');
             }
+
+            await sock.sendMessage(chatId, {
+                audio: audioBuffer,
+                mimetype: 'audio/mpeg',
+                fileName: `${audioData.title || video.title || 'song'}.mp3`
+            }, { quoted: message });
+
+        } catch (downloadError) {
+            console.error('Audio download error:', downloadError.message);
+            
+            // Fallback: send the link
+            await sock.sendMessage(chatId, { 
+                text: `🎵 *${video.title}*\n\n📎 Link: ${video.url}\n\n❌ Audio download APIs are currently unavailable. Please try the link directly.`
+            }, { quoted: message });
         }
-
-        const audioUrl = audioData.download || audioData.dl || audioData.url;
-
-        await sock.sendMessage(chatId, {
-            audio: { url: audioUrl },
-            mimetype: 'audio/mpeg',
-            fileName: `${audioData.title || video.title || 'song'}.mp3`,
-            ptt: false
-        }, { quoted: message });
 
     } catch (err) {
         console.error('Song command error:', err);
-        await sock.sendMessage(chatId, { text: '❌ Failed to download song.' }, { quoted: message });
+        await sock.sendMessage(chatId, { text: '❌ Failed to download song. Please try again later.' }, { quoted: message });
     }
 }
 

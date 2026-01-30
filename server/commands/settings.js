@@ -1,16 +1,16 @@
 const fs = require('fs');
 const path = require('path');
+const isOwnerOrSudo = require('../lib/isOwner');
 
 function readJsonSafe(filePath, fallback) {
     try {
-        const txt = fs.readFileSync(filePath, 'utf8');
-        return JSON.parse(txt);
-    } catch (_) {
-        return fallback;
-    }
+        if (fs.existsSync(filePath)) {
+            const txt = fs.readFileSync(filePath, 'utf8');
+            return JSON.parse(txt);
+        }
+    } catch (_) {}
+    return fallback;
 }
-
-const isOwnerOrSudo = require('../lib/isOwner');
 
 async function settingsCommand(sock, chatId, senderId, mentionedJids, message, args) {
     try {
@@ -23,7 +23,7 @@ async function settingsCommand(sock, chatId, senderId, mentionedJids, message, a
         }
 
         const isGroup = chatId.endsWith('@g.us');
-        const dataDir = path.join(process.cwd(), 'data');
+        const dataDir = path.join(__dirname, '..', 'data');
 
         const mode = readJsonSafe(path.join(dataDir, 'messageCount.json'), { isPublic: true });
         const autoStatus = readJsonSafe(path.join(dataDir, 'autoStatus.json'), { enabled: false });
@@ -38,7 +38,7 @@ async function settingsCommand(sock, chatId, senderId, mentionedJids, message, a
         const lines = [];
         lines.push('*📊 BOT SETTINGS*');
         lines.push('');
-        lines.push(`• Mode: ${mode.isPublic ? '🌐 Public' : '🔒 Private'}`);
+        lines.push(`• Mode: ${mode.isPublic === false ? '🔒 Private' : '🌐 Public'}`);
         lines.push(`• Auto Status: ${autoStatus.enabled ? '✅ ON' : '❌ OFF'}`);
         lines.push(`• Autoread: ${autoread.enabled ? '✅ ON' : '❌ OFF'}`);
         lines.push(`• Autotyping: ${autotyping.enabled ? '✅ ON' : '❌ OFF'}`);
