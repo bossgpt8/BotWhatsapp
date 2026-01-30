@@ -67,7 +67,7 @@ The bot supports extensive commands organized into categories:
 - **WhatsApp Web**: Connection via @whiskeysockets/baileys library for bot functionality
 
 ### Third-Party APIs
-- **AI Services**: OpenAI integration via openai package, Google Gemini via external APIs
+- **AI Services**: OpenRouter API with qwen 2.5-72b-instruct and llama 3.1-405b-instruct models (OPENROUTER_API_KEY)
 - **Media APIs**: Various scraper APIs for Instagram, Facebook, YouTube content
 - **Utility APIs**: Weather, news, translation, and other utility services
 
