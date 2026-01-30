@@ -1,8 +1,8 @@
 const settings = require('../settings');
-const fs = require('fs');
-const path = require('path');
 
-async function helpCommand(sock, chatId, message) {
+const BOT_IMAGE = "https://raw.githubusercontent.com/bossgpt8/Boss-Unit-bot/refs/heads/main/file_00000000055471f494730c8bc5e74b5a.png";
+
+async function helpCommand(sock, chatId, senderId, mentionedJids, message, args) {
     const helpMessage = `╭━━〔 ⚔️ *BOSS UNIT* ⚔️ 〕━━╮
 ┃  *COMMAND CENTER* 
 ┃  Version: \`${settings.version || '3.0.0'}\`
@@ -16,20 +16,15 @@ async function helpCommand(sock, chatId, message) {
 ┃ ⚔️ .ping
 ┃ ⚔️ .alive
 ┃ ⚔️ .owner
-┃ ⚔️ .runtime
-┃ ⚔️ .uptime
-┃ ⚔️ .joke
-┃ ⚔️ .quote
-┃ ⚔️ .fact
+┃ ⚔️ .runtime / .uptime
+┃ ⚔️ .joke / .quote / .fact
 ┃ ⚔️ .weather <city>
-┃ ⚔️ .news
-┃ ⚔️ .lyrics <title>
+┃ ⚔️ .news / .lyrics <title>
 ┃ ⚔️ .8ball <question>
-┃ ⚔️ .jid / .url
 ╰━━━━━━━━━━━━━━━━━━━╯
 
 ╭━━━〔 👮 *ADMIN* 〕━━━╮
-┃ ⚔️ .ban / .kick
+┃ ⚔️ .ban / .kick / .unban
 ┃ ⚔️ .promote / .demote
 ┃ ⚔️ .mute / .unmute
 ┃ ⚔️ .delete / .warn
@@ -38,44 +33,42 @@ async function helpCommand(sock, chatId, message) {
 ┃ ⚔️ .antibadword
 ┃ ⚔️ .welcome / .goodbye
 ┃ ⚔️ .tagall / .hidetag
-┃ ⚔️ .chatbot
+┃ ⚔️ .chatbot / .vv
 ╰━━━━━━━━━━━━━━━━━━━╯
 
 ╭━━━〔 🔒 *OWNER* 〕━━━╮
 ┃ ⚔️ .mode <pub/priv>
+┃ ⚔️ .public / .private
 ┃ ⚔️ .clearsession
 ┃ ⚔️ .antidelete
 ┃ ⚔️ .update / .settings
 ┃ ⚔️ .autoread / .anticall
 ┃ ⚔️ .autostatus
-┃ ⚔️ .autotyping
+┃ ⚔️ .autotyping / .sudo
 ╰━━━━━━━━━━━━━━━━━━━╯
 
 ╭━━━〔 🤖 *AI* 〕━━━╮
-┃ ⚔️ .gpt / .gemini
-┃ ⚔️ .imagine / .flux
-┃ ⚔️ .sora
+┃ ⚔️ .ai / .gpt
+┃ ⚔️ .imagine / .sora
 ╰━━━━━━━━━━━━━━━━━━━╯
 
 ╭━━━〔 🎨 *STAMP/IMG* 〕━━━╮
-┃ ⚔️ .sticker / .crop
+┃ ⚔️ .sticker / .s
 ┃ ⚔️ .removebg / .remini
 ┃ ⚔️ .blur / .simage
 ┃ ⚔️ .meme / .take
 ╰━━━━━━━━━━━━━━━━━━━╯
 
 ╭━━━〔 📥 *DOWNLOAD* 〕━━━╮
-┃ ⚔️ .play / .song
+┃ ⚔️ .play / .song / .video
 ┃ ⚔️ .tiktok / .facebook
-┃ ⚔️ .instagram
-┃ ⚔️ .video / .ytmp4
-┃ ⚔️ .spotify
+┃ ⚔️ .instagram / .spotify
 ╰━━━━━━━━━━━━━━━━━━━╯
 
 ╭━━━〔 🎮 *GAMES* 〕━━━╮
 ┃ ⚔️ .tictactoe / .trivia
 ┃ ⚔️ .hangman / .truth
-┃ ⚔️ .dare
+┃ ⚔️ .dare / .8ball
 ╰━━━━━━━━━━━━━━━━━━━╯
 
 ╭━━━〔 🎯 *FUN* 〕━━━╮
@@ -85,44 +78,17 @@ async function helpCommand(sock, chatId, message) {
 ┃ ⚔️ .wasted / .stupid
 ╰━━━━━━━━━━━━━━━━━━━╯
 
-╭━━━〔 🔤 *TEXTMAKER* 〕━━━╮
-┃ ⚔️ .neon / .glitch
-┃ ⚔️ .matrix / .fire
-┃ ⚔️ .hacker / .thunder
-┃ ⚔️ .ice / .snow
-╰━━━━━━━━━━━━━━━━━━━╯
-
-╭━━━〔 🧩 *MISC* 〕━━━╮
-┃ ⚔️ .heart / .horny
-┃ ⚔️ .tweet / .passed
-┃ ⚔️ .jail / .triggered
-┃ ⚔️ .nom / .kiss / .hug
-╰━━━━━━━━━━━━━━━━━━━╯
-
-╭━━━〔 💻 *GITHUB* 〕━━━╮
-┃ ⚔️ .git / .repo
-┃ ⚔️ .sc / .script
-╰━━━━━━━━━━━━━━━━━━━╯
-
 *💡 Tip: Use the commands with prefix '.'*
 *Powered by Boss Unit*`;
 
     try {
         await sock.sendMessage(chatId, {
-            text: helpMessage,
-            contextInfo: {
-                externalAdReply: {
-                    title: "BOSS UNIT COMMAND CENTER",
-                    body: "Choose a command from the list above",
-                    thumbnailUrl: "https://files.catbox.moe/p94pgh.jpg",
-                    mediaType: 1,
-                    showAdAttribution: true
-                }
-            }
-        },{ quoted: message });
+            image: { url: BOT_IMAGE },
+            caption: helpMessage
+        }, { quoted: message });
     } catch (error) {
         console.error('Error in help command:', error);
-        await sock.sendMessage(chatId, { text: helpMessage });
+        await sock.sendMessage(chatId, { text: helpMessage }, { quoted: message });
     }
 }
 
