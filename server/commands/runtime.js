@@ -1,4 +1,4 @@
-const BOT_IMAGE = "https://raw.githubusercontent.com/bossgpt8/Boss-Unit-bot/refs/heads/main/file_00000000055471f494730c8bc5e74b5a.png";
+const BOT_IMAGE = "https://ibb.co/Qv6FJ7QG";
 
 async function runtimeCommand(sock, chatId, senderId, mentionedJids, message, args) {
     try {
