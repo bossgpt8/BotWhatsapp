@@ -1,6 +1,7 @@
 const settings = require("../settings.js");
 
-const BOT_IMAGE = "https://ibb.co/Qv6FJ7QG";
+const BOT_IMAGE =
+    "https://raw.githubusercontent.com/bossgpt8/BossAI/refs/heads/main/file_00000000055471f494730c8bc5e74b5a.png";
 
 function formatTime(seconds) {
     const days = Math.floor(seconds / (24 * 60 * 60));

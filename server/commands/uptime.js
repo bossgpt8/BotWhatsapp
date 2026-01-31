@@ -1,4 +1,5 @@
-const BOT_IMAGE = "https://ibb.co/Qv6FJ7QG";
+const BOT_IMAGE =
+    "https://raw.githubusercontent.com/bossgpt8/BossAI/refs/heads/main/file_00000000055471f494730c8bc5e74b5a.png";
 
 async function uptimeCommand(
     sock,
