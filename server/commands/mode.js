@@ -13,7 +13,8 @@ async function modeCommand(sock, chatId, senderId, mentionedJids, message, args)
             return;
         }
 
-        const dataDir = path.join(process.cwd(), 'data');
+        // Use the same data directory as other commands
+        const dataDir = path.join(__dirname, '..', 'data');
         const modeFile = path.join(dataDir, 'messageCount.json');
         
         if (!fs.existsSync(dataDir)) {

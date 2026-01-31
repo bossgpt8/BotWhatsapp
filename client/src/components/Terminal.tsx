@@ -1,18 +1,19 @@
 import { useEffect, useRef } from "react";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Button } from "@/components/ui/button";
 import { type Log } from "@shared/schema";
 import { format } from "date-fns";
-import { Terminal as TerminalIcon, Loader2 } from "lucide-react";
+import { Terminal as TerminalIcon, Loader2, Trash2 } from "lucide-react";
 
 interface TerminalProps {
   logs: Log[] | undefined;
   isLoading: boolean;
+  onClearLogs?: () => void;
 }
 
-export function Terminal({ logs, isLoading }: TerminalProps) {
+export function Terminal({ logs, isLoading, onClearLogs }: TerminalProps) {
   const bottomRef = useRef<HTMLDivElement>(null);
 
-  // Auto-scroll to bottom when new logs arrive
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [logs]);
@@ -24,14 +25,27 @@ export function Terminal({ logs, isLoading }: TerminalProps) {
           <TerminalIcon className="w-4 h-4" />
           <span>System Output Log</span>
         </div>
-        <div className="flex gap-1">
-          <div className="w-2 h-2 rounded-full bg-red-500/50" />
-          <div className="w-2 h-2 rounded-full bg-yellow-500/50" />
-          <div className="w-2 h-2 rounded-full bg-green-500/50" />
+        <div className="flex items-center gap-3">
+          {onClearLogs && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={onClearLogs}
+              className="h-6 px-2 text-xs text-muted-foreground hover:text-red-400 hover:bg-red-500/10"
+            >
+              <Trash2 className="w-3 h-3 mr-1" />
+              Clear
+            </Button>
+          )}
+          <div className="flex gap-1">
+            <div className="w-2 h-2 rounded-full bg-red-500/50" />
+            <div className="w-2 h-2 rounded-full bg-yellow-500/50" />
+            <div className="w-2 h-2 rounded-full bg-green-500/50" />
+          </div>
         </div>
       </div>
 
-      <ScrollArea className="flex-1 p-4 font-mono text-xs md:text-sm bg-black/90">
+      <ScrollArea className="flex-1 p-4 font-mono text-xs md:text-sm bg-black/90 overflow-y-auto">
         {isLoading ? (
           <div className="flex items-center justify-center h-full text-primary/50 gap-2">
             <Loader2 className="w-4 h-4 animate-spin" />
@@ -56,7 +70,6 @@ export function Terminal({ logs, isLoading }: TerminalProps) {
             ))}
             <div ref={bottomRef} />
             
-            {/* Blinking cursor effect */}
             <div className="flex gap-2 text-primary animate-pulse mt-2">
               <span>_</span>
             </div>

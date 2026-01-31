@@ -80,7 +80,7 @@ function initCommands() {
 // Check if bot is in private mode
 function isPrivateMode(): boolean {
   try {
-    const modeFile = path.join(process.cwd(), 'data', 'messageCount.json');
+    const modeFile = path.join(__dirname, 'data', 'messageCount.json');
     if (fs.existsSync(modeFile)) {
       const data = JSON.parse(fs.readFileSync(modeFile, 'utf-8'));
       return data.isPublic === false;
@@ -126,9 +126,19 @@ export async function handleCommand(sock: WASocket, msg: proto.IWebMessageInfo) 
     if (isFromMe) return;
 
     try {
+      // Handle autotyping for chatbot responses
+      const autotypingModule = require("./commands/autotyping.js");
+      if (autotypingModule.isAutotypingEnabled && autotypingModule.isAutotypingEnabled()) {
+        await sock.sendPresenceUpdate('composing', remoteJid);
+      }
+      
       const chatbotModule = require("./commands/chatbot.js");
       if (chatbotModule && chatbotModule.handleChatbotResponse) {
         await chatbotModule.handleChatbotResponse(sock, remoteJid, msg, content, sender);
+      }
+      
+      if (autotypingModule.isAutotypingEnabled && autotypingModule.isAutotypingEnabled()) {
+        await sock.sendPresenceUpdate('paused', remoteJid);
       }
     } catch (err) {
       console.error("Error in chatbot response handler:", err);

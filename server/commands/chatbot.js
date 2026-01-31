@@ -5,66 +5,67 @@ const fetch = require('node-fetch');
 const USER_GROUP_DATA = path.join(__dirname, '../data/userGroupData.json');
 const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY;
 
-const chatMemory = {
-    messages: new Map(),
-    userInfo: new Map()
-};
+// Conversation memory - stores last 15 messages per user
+const conversationMemory = new Map();
+const MAX_MEMORY = 15;
 
 function loadUserGroupData() {
     try {
+        const dir = path.dirname(USER_GROUP_DATA);
+        if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
         if (!fs.existsSync(USER_GROUP_DATA)) {
-            const dir = path.dirname(USER_GROUP_DATA);
-            if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-            const defaultData = { groups: [], chatbot: {} };
+            const defaultData = { groups: [], chatbot: {}, chatbotAll: true };
             fs.writeFileSync(USER_GROUP_DATA, JSON.stringify(defaultData));
             return defaultData;
         }
         return JSON.parse(fs.readFileSync(USER_GROUP_DATA));
     } catch (error) {
-        console.error('Error loading user group data:', error.message);
-        return { groups: [], chatbot: {} };
+        return { groups: [], chatbot: {}, chatbotAll: true };
     }
 }
 
 function saveUserGroupData(data) {
     try {
         fs.writeFileSync(USER_GROUP_DATA, JSON.stringify(data, null, 2));
-    } catch (error) {
-        console.error('Error saving user group data:', error.message);
-    }
+    } catch (error) {}
 }
 
-function getRandomDelay() {
-    return Math.floor(Math.random() * 2000) + 1000;
+function getConversation(userId) {
+    if (!conversationMemory.has(userId)) {
+        conversationMemory.set(userId, []);
+    }
+    return conversationMemory.get(userId);
+}
+
+function addToConversation(userId, role, content) {
+    const convo = getConversation(userId);
+    convo.push({ role, content, timestamp: Date.now() });
+    if (convo.length > MAX_MEMORY) {
+        convo.shift();
+    }
+    conversationMemory.set(userId, convo);
 }
 
 async function showTyping(sock, chatId) {
     try {
         await sock.presenceSubscribe(chatId);
         await sock.sendPresenceUpdate('composing', chatId);
-        await new Promise(resolve => setTimeout(resolve, getRandomDelay()));
+        await new Promise(resolve => setTimeout(resolve, 1500 + Math.random() * 1500));
     } catch (error) {}
-}
-
-function extractUserInfo(message) {
-    const info = {};
-    if (message.toLowerCase().includes('my name is')) {
-        info.name = message.split('my name is')[1].trim().split(' ')[0];
-    }
-    return info;
 }
 
 async function handleChatbotCommand(sock, chatId, senderId, mentionedJids, message, args) {
     const match = args && args.length > 0 ? args[0].toLowerCase() : '';
+    const data = loadUserGroupData();
     
     if (!match) {
         await showTyping(sock, chatId);
+        const globalStatus = data.chatbotAll !== false ? 'ON' : 'OFF';
         return sock.sendMessage(chatId, {
-            text: `*CHATBOT SETUP*\n\n*.chatbot on*\nEnable chatbot\n\n*.chatbot off*\nDisable chatbot in this chat`
+            text: `*CHATBOT SETUP*\n\n*.chatbot on* - Enable chatbot here\n*.chatbot off* - Disable chatbot here\n*.chatbot all on* - Enable globally\n*.chatbot all off* - Disable globally\n\n*Global Status:* ${globalStatus}`
         }, { quoted: message });
     }
 
-    const data = loadUserGroupData();
     const isOwnerOrSudo = require('../lib/isOwner');
     const isOwner = await isOwnerOrSudo(senderId, sock, chatId);
     
@@ -76,6 +77,30 @@ async function handleChatbotCommand(sock, chatId, senderId, mentionedJids, messa
         } catch (e) {}
     }
 
+    // Handle "chatbot all on/off" - owner only
+    if (match === 'all') {
+        if (!isOwner) {
+            await showTyping(sock, chatId);
+            return sock.sendMessage(chatId, { text: '❌ Only the bot owner can use .chatbot all' }, { quoted: message });
+        }
+        
+        const subAction = args[1]?.toLowerCase();
+        if (subAction === 'on') {
+            data.chatbotAll = true;
+            saveUserGroupData(data);
+            await showTyping(sock, chatId);
+            return sock.sendMessage(chatId, { text: '✅ *Chatbot globally enabled!*\nChatbot will respond in all chats (unless individually disabled).' }, { quoted: message });
+        } else if (subAction === 'off') {
+            data.chatbotAll = false;
+            saveUserGroupData(data);
+            await showTyping(sock, chatId);
+            return sock.sendMessage(chatId, { text: '❌ *Chatbot globally disabled!*\nChatbot will not respond anywhere.' }, { quoted: message });
+        } else {
+            await showTyping(sock, chatId);
+            return sock.sendMessage(chatId, { text: '*Usage:* .chatbot all on/off' }, { quoted: message });
+        }
+    }
+
     if (!isAdmin && !isOwner && chatId.endsWith('@g.us')) {
         await showTyping(sock, chatId);
         return sock.sendMessage(chatId, { text: '❌ Only group admins or the bot owner can use this command.' }, { quoted: message });
@@ -83,19 +108,16 @@ async function handleChatbotCommand(sock, chatId, senderId, mentionedJids, messa
 
     if (match === 'on') {
         await showTyping(sock, chatId);
-        if (data.chatbot[chatId]) {
-            return sock.sendMessage(chatId, { text: '*Chatbot is already enabled for this chat*' }, { quoted: message });
-        }
         data.chatbot[chatId] = true;
         saveUserGroupData(data);
-        return sock.sendMessage(chatId, { text: '*Chatbot has been enabled for this chat*' }, { quoted: message });
+        return sock.sendMessage(chatId, { text: '✅ *Chatbot enabled for this chat!*' }, { quoted: message });
     }
 
     if (match === 'off') {
         await showTyping(sock, chatId);
         data.chatbot[chatId] = false;
         saveUserGroupData(data);
-        return sock.sendMessage(chatId, { text: '*Chatbot has been disabled for this chat*' }, { quoted: message });
+        return sock.sendMessage(chatId, { text: '❌ *Chatbot disabled for this chat!*' }, { quoted: message });
     }
 
     await showTyping(sock, chatId);
@@ -106,16 +128,19 @@ async function handleChatbotResponse(sock, chatId, message, userMessage, senderI
     const data = loadUserGroupData();
     const isPrivate = !chatId.endsWith('@g.us');
     
-    // CHECK IF CHATBOT IS ENABLED FOR THIS CHAT
-    // For groups: must be explicitly enabled
-    // For private chats: must be explicitly enabled (chatbot[chatId] === true)
-    if (data.chatbot[chatId] === false) {
-        return; // Chatbot explicitly disabled
+    // Check global chatbot status first
+    if (data.chatbotAll === false) {
+        return; // Globally disabled
     }
     
-    // For groups, chatbot must be enabled (true). For private chats, auto-respond if not explicitly disabled
-    if (!isPrivate && !data.chatbot[chatId]) {
-        return; // Group chat and chatbot not enabled
+    // Check per-chat settings
+    if (data.chatbot[chatId] === false) {
+        return; // Disabled for this chat
+    }
+    
+    // For groups, chatbot must be enabled
+    if (!isPrivate && data.chatbot[chatId] !== true) {
+        return;
     }
 
     try {
@@ -125,22 +150,36 @@ async function handleChatbotResponse(sock, chatId, message, userMessage, senderI
         const botJids = [botId, `${botNumber}@s.whatsapp.net`, `${botNumber}@whatsapp.net`, botLid].filter(Boolean);
 
         let shouldRespond = false;
+        let quotedMessage = null;
+        
         if (isPrivate) {
             const senderNumber = senderId.split('@')[0].split(':')[0];
             if (senderNumber !== botNumber) shouldRespond = true;
         } else {
             let isBotMentioned = false;
             let isReplyToBot = false;
+            
             if (message.message?.extendedTextMessage) {
                 const mentionedJid = message.message.extendedTextMessage.contextInfo?.mentionedJid || [];
                 const quotedParticipant = message.message.extendedTextMessage.contextInfo?.participant;
+                const quotedMsg = message.message.extendedTextMessage.contextInfo?.quotedMessage;
+                
                 isBotMentioned = mentionedJid.some(jid => {
                     const jidNumber = jid.split('@')[0].split(':')[0];
                     return botJids.some(botJid => jidNumber === botJid.split('@')[0].split(':')[0]);
                 });
+                
                 if (quotedParticipant) {
                     const cleanQuoted = quotedParticipant.replace(/[:@].*$/, '');
                     isReplyToBot = botJids.some(botJid => botJid.replace(/[:@].*$/, '') === cleanQuoted);
+                    
+                    // Get the quoted message content for context
+                    if (quotedMsg) {
+                        quotedMessage = quotedMsg.conversation || 
+                                       quotedMsg.extendedTextMessage?.text || 
+                                       quotedMsg.imageMessage?.caption ||
+                                       '';
+                    }
                 }
             } else if (message.message?.conversation) {
                 isBotMentioned = userMessage.includes(`@${botNumber}`);
@@ -153,32 +192,26 @@ async function handleChatbotResponse(sock, chatId, message, userMessage, senderI
         let cleanedMessage = userMessage;
         if (!isPrivate) cleanedMessage = cleanedMessage.replace(new RegExp(`@${botNumber}`, 'g'), '').trim();
 
-        if (!chatMemory.messages.has(senderId)) {
-            chatMemory.messages.set(senderId, []);
-            chatMemory.userInfo.set(senderId, {});
+        // Add quoted context if replying to a previous message
+        let fullContext = cleanedMessage;
+        if (quotedMessage) {
+            fullContext = `[Replying to: "${quotedMessage}"]\n\n${cleanedMessage}`;
         }
-
-        const userInfo = extractUserInfo(cleanedMessage);
-        if (Object.keys(userInfo).length > 0) {
-            chatMemory.userInfo.set(senderId, { ...chatMemory.userInfo.get(senderId), ...userInfo });
-        }
-
-        const messages = chatMemory.messages.get(senderId);
-        messages.push(cleanedMessage);
-        if (messages.length > 10) messages.shift();
-        chatMemory.messages.set(senderId, messages);
 
         await showTyping(sock, chatId);
-        const response = await getAIResponse(cleanedMessage, { 
-            messages: chatMemory.messages.get(senderId), 
-            userInfo: chatMemory.userInfo.get(senderId) 
-        });
+        
+        // Add user message to conversation memory
+        addToConversation(senderId, 'user', fullContext);
+        
+        const response = await getAIResponse(fullContext, senderId);
 
         if (response) {
+            // Add bot response to memory
+            addToConversation(senderId, 'assistant', response);
             await sock.sendMessage(chatId, { text: response }, { quoted: message });
         } else {
             await sock.sendMessage(chatId, { 
-                text: "I'm having trouble thinking right now. Please try again in a moment." 
+                text: "hmm, I'm having a bit of trouble thinking rn 😅 try again in a sec?" 
             }, { quoted: message });
         }
     } catch (error) {
@@ -186,10 +219,36 @@ async function handleChatbotResponse(sock, chatId, message, userMessage, senderI
     }
 }
 
-async function getAIResponse(userMessage, userContext) {
-    const systemPrompt = `You are Boss, a friendly and helpful AI assistant. You speak naturally, use emojis occasionally, and are always helpful. Keep responses concise but informative.`;
+async function getAIResponse(userMessage, senderId) {
+    // Build conversation history for context
+    const history = getConversation(senderId);
+    const conversationMessages = history.slice(-10).map(msg => ({
+        role: msg.role,
+        content: msg.content
+    }));
 
-    // Try OpenRouter first (qwen 2.5 and llama 3.1 405b)
+    const systemPrompt = `You are a friendly, casual AI friend chatting on WhatsApp. Your name is Boss.
+
+IMPORTANT GUIDELINES:
+- Talk like a real person, not a robot. Use casual language, contractions, and occasional typos
+- Use emojis sparingly and naturally (not after every sentence)
+- Keep responses SHORT - usually 1-3 sentences max. Nobody reads essays in chat
+- Be helpful but also fun and a bit witty
+- Remember what the user told you in previous messages
+- If someone replies to your previous message, understand they're continuing that conversation
+- Never start responses with "I" constantly - vary your sentence structure
+- Use "haha", "lol", "ngl", "tbh", "idk" etc naturally but not excessively
+- Don't be overly formal or use phrases like "Certainly!" "Of course!" "Absolutely!"
+- If you don't know something, just say so casually
+- Match the user's energy - if they're excited, be excited. If they're chill, be chill
+
+Examples of good responses:
+- "oh nice! that sounds fun 😊"
+- "haha yeah thats pretty much how it works"
+- "tbh I'm not 100% sure about that one"
+- "wait really?? that's wild lol"`;
+
+    // Try OpenRouter first
     if (OPENROUTER_API_KEY) {
         const models = [
             'qwen/qwen-2.5-72b-instruct',
@@ -199,6 +258,16 @@ async function getAIResponse(userMessage, userContext) {
         
         for (const model of models) {
             try {
+                const messages = [
+                    { role: 'system', content: systemPrompt },
+                    ...conversationMessages
+                ];
+                
+                // Add current message if not already in history
+                if (!conversationMessages.length || conversationMessages[conversationMessages.length - 1].content !== userMessage) {
+                    messages.push({ role: 'user', content: userMessage });
+                }
+
                 const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
                     method: 'POST',
                     headers: {
@@ -209,12 +278,9 @@ async function getAIResponse(userMessage, userContext) {
                     },
                     body: JSON.stringify({
                         model: model,
-                        messages: [
-                            { role: 'system', content: systemPrompt },
-                            { role: 'user', content: userMessage }
-                        ],
-                        max_tokens: 500,
-                        temperature: 0.7
+                        messages: messages,
+                        max_tokens: 200,
+                        temperature: 0.85
                     })
                 });
 
@@ -232,8 +298,7 @@ async function getAIResponse(userMessage, userContext) {
     // Fallback to free APIs
     const freeApis = [
         `https://api.siputzx.my.id/api/ai/gemini-pro?content=${encodeURIComponent(userMessage)}`,
-        `https://vapis.my.id/api/gemini?q=${encodeURIComponent(userMessage)}`,
-        `https://zellapi.autos/ai/chatbot?text=${encodeURIComponent(userMessage)}`
+        `https://vapis.my.id/api/gemini?q=${encodeURIComponent(userMessage)}`
     ];
 
     for (const apiUrl of freeApis) {

@@ -1,10 +1,17 @@
 const fs = require('fs');
+const path = require('path');
 const isOwnerOrSudo = require('../lib/isOwner');
 
-const PMBLOCKER_PATH = './data/pmblocker.json';
+const PMBLOCKER_PATH = path.join(__dirname, '..', 'data', 'pmblocker.json');
+
+function ensureDir() {
+    const dir = path.dirname(PMBLOCKER_PATH);
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+}
 
 function readState() {
     try {
+        ensureDir();
         if (!fs.existsSync(PMBLOCKER_PATH)) return { enabled: false, message: '⚠️ Direct messages are blocked!\nYou cannot DM this bot. Please contact the owner in group chats only.' };
         const raw = fs.readFileSync(PMBLOCKER_PATH, 'utf8');
         const data = JSON.parse(raw || '{}');
@@ -19,7 +26,7 @@ function readState() {
 
 function writeState(enabled, message) {
     try {
-        if (!fs.existsSync('./data')) fs.mkdirSync('./data', { recursive: true });
+        ensureDir();
         const current = readState();
         const payload = {
             enabled: !!enabled,
@@ -29,26 +36,26 @@ function writeState(enabled, message) {
     } catch {}
 }
 
-async function pmblockerCommand(sock, chatId, message, args) {
-    const senderId = message.key.participant || message.key.remoteJid;
+async function pmblockerCommand(sock, chatId, senderId, mentionedJids, message, args) {
     const isOwner = await isOwnerOrSudo(senderId, sock, chatId);
+    const isFromMe = message.key?.fromMe || false;
     
-    if (!message.key.fromMe && !isOwner) {
-        await sock.sendMessage(chatId, { text: 'Only bot owner can use this command!' }, { quoted: message });
+    if (!isFromMe && !isOwner) {
+        await sock.sendMessage(chatId, { text: '❌ Only bot owner can use this command!' }, { quoted: message });
         return;
     }
     
-    const argStr = (args || '').trim();
+    const argStr = args ? args.join(' ').trim() : '';
     const [sub, ...rest] = argStr.split(' ');
     const state = readState();
 
     if (!sub || !['on', 'off', 'status', 'setmsg'].includes(sub.toLowerCase())) {
-        await sock.sendMessage(chatId, { text: '*PMBLOCKER (Owner only)*\n\n.pmblocker on - Enable PM auto-block\n.pmblocker off - Disable PM blocker\n.pmblocker status - Show current status\n.pmblocker setmsg <text> - Set warning message' }, { quoted: message });
+        await sock.sendMessage(chatId, { text: '*PM BLOCKER*\n\n.pmblocker on - Block all DMs except owner\n.pmblocker off - Allow DMs\n.pmblocker status - Show status\n.pmblocker setmsg <text> - Set warning message' }, { quoted: message });
         return;
     }
 
     if (sub.toLowerCase() === 'status') {
-        await sock.sendMessage(chatId, { text: `PM Blocker is currently *${state.enabled ? 'ON' : 'OFF'}*\nMessage: ${state.message}` }, { quoted: message });
+        await sock.sendMessage(chatId, { text: `PM Blocker is currently *${state.enabled ? 'ON' : 'OFF'}*\n\nMessage: ${state.message}` }, { quoted: message });
         return;
     }
 
@@ -59,15 +66,17 @@ async function pmblockerCommand(sock, chatId, message, args) {
             return;
         }
         writeState(state.enabled, newMsg);
-        await sock.sendMessage(chatId, { text: 'PM Blocker message updated.' }, { quoted: message });
+        await sock.sendMessage(chatId, { text: '✅ PM Blocker message updated.' }, { quoted: message });
         return;
     }
 
     const enable = sub.toLowerCase() === 'on';
     writeState(enable);
-    await sock.sendMessage(chatId, { text: `PM Blocker is now *${enable ? 'ENABLED' : 'DISABLED'}*.` }, { quoted: message });
+    await sock.sendMessage(chatId, { text: `✅ PM Blocker is now *${enable ? 'ENABLED' : 'DISABLED'}*.${enable ? '\n\nNon-owners will receive a warning when they DM the bot.' : ''}` }, { quoted: message });
 }
 
-module.exports = { pmblockerCommand, readState };
-
-
+module.exports = { 
+    execute: pmblockerCommand,
+    pmblockerCommand, 
+    readState 
+};

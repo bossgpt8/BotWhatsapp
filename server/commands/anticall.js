@@ -1,9 +1,17 @@
 const fs = require('fs');
+const path = require('path');
+const isOwnerOrSudo = require('../lib/isOwner');
 
-const ANTICALL_PATH = './data/anticall.json';
+const ANTICALL_PATH = path.join(__dirname, '..', 'data', 'anticall.json');
+
+function ensureDir() {
+    const dir = path.dirname(ANTICALL_PATH);
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+}
 
 function readState() {
     try {
+        ensureDir();
         if (!fs.existsSync(ANTICALL_PATH)) return { enabled: false };
         const raw = fs.readFileSync(ANTICALL_PATH, 'utf8');
         const data = JSON.parse(raw || '{}');
@@ -15,17 +23,25 @@ function readState() {
 
 function writeState(enabled) {
     try {
-        if (!fs.existsSync('./data')) fs.mkdirSync('./data', { recursive: true });
+        ensureDir();
         fs.writeFileSync(ANTICALL_PATH, JSON.stringify({ enabled: !!enabled }, null, 2));
     } catch {}
 }
 
-async function anticallCommand(sock, chatId, message, args) {
+async function anticallCommand(sock, chatId, senderId, mentionedJids, message, args) {
+    const isOwner = await isOwnerOrSudo(senderId, sock, chatId);
+    const isFromMe = message.key?.fromMe || false;
+    
+    if (!isFromMe && !isOwner) {
+        await sock.sendMessage(chatId, { text: '❌ Only bot owner can use this command!' }, { quoted: message });
+        return;
+    }
+
     const state = readState();
-    const sub = (args || '').trim().toLowerCase();
+    const sub = args && args.length > 0 ? args[0].toLowerCase() : '';
 
     if (!sub || (sub !== 'on' && sub !== 'off' && sub !== 'status')) {
-        await sock.sendMessage(chatId, { text: '*ANTICALL*\n\n.anticall on  - Enable auto-block on incoming calls\n.anticall off - Disable anticall\n.anticall status - Show current status' }, { quoted: message });
+        await sock.sendMessage(chatId, { text: '*ANTICALL*\n\n.anticall on  - Block incoming calls\n.anticall off - Allow calls\n.anticall status - Show status' }, { quoted: message });
         return;
     }
 
@@ -36,9 +52,11 @@ async function anticallCommand(sock, chatId, message, args) {
 
     const enable = sub === 'on';
     writeState(enable);
-    await sock.sendMessage(chatId, { text: `Anticall is now *${enable ? 'ENABLED' : 'DISABLED'}*.` }, { quoted: message });
+    await sock.sendMessage(chatId, { text: `✅ Anticall is now *${enable ? 'ENABLED' : 'DISABLED'}*.${enable ? '\n\nAll incoming calls will be automatically rejected.' : ''}` }, { quoted: message });
 }
 
-module.exports = { anticallCommand, readState };
-
-
+module.exports = { 
+    execute: anticallCommand,
+    anticallCommand, 
+    readState 
+};

@@ -19,11 +19,10 @@ export class BotManager {
   private pairingCode: string | null = null;
   private status: "offline" | "starting" | "online" | "error" = "offline";
   private reconnectAttempts = 0;
-  private maxReconnectAttempts = 5;
+  private maxReconnectAttempts = 10;
   private authDir = path.join(process.cwd(), "session");
 
   constructor() {
-    // Ensure session directory exists
     if (!fs.existsSync(this.authDir)) {
       fs.mkdirSync(this.authDir, { recursive: true });
     }
@@ -47,13 +46,11 @@ export class BotManager {
     this.log("info", "Starting Boss Bot...");
 
     try {
-      // Only clear session when explicitly requested for a fresh QR/pairing code
       if (forceNewSession && fs.existsSync(this.authDir)) {
         this.log("info", "Clearing previous session for fresh connection...");
         fs.rmSync(this.authDir, { recursive: true, force: true });
       }
       
-      // Ensure session directory exists
       if (!fs.existsSync(this.authDir)) {
         fs.mkdirSync(this.authDir, { recursive: true });
       }
@@ -80,16 +77,13 @@ export class BotManager {
         retryRequestDelayMs: 5000,
       });
 
-      // Store phone number for use in connection handler
       const targetPhoneNumber = phoneNumber;
       
       this.sock.ev.on("creds.update", saveCreds);
       
-      // Request pairing code once WebSocket is ready (only if phone number provided)
       if (targetPhoneNumber) {
         this.log("info", `Will request pairing code for ${targetPhoneNumber}...`);
         
-        // Wait for WebSocket to be fully initialized before requesting pairing code
         const requestPairingCode = async () => {
           try {
             if (this.sock && !this.sock.authState.creds.registered) {
@@ -108,13 +102,11 @@ export class BotManager {
           }
         };
         
-        // Wait for connection to establish before requesting pairing code
         setTimeout(requestPairingCode, 5000);
       } else {
         this.log("info", "Waiting for QR code from WhatsApp...");
       }
 
-      // Handle pairing successes to update the owner number dynamically
       this.sock.ev.on("connection.update", async (update: Partial<ConnectionState>) => {
         const { connection, lastDisconnect, qr } = update;
 
@@ -127,7 +119,6 @@ export class BotManager {
           }
         }
 
-        // Generate QR code only if no phone number was provided (QR auth mode)
         if (qr && !targetPhoneNumber) {
           this.qr = qr;
           this.pairingCode = null;
@@ -136,13 +127,14 @@ export class BotManager {
 
         if (connection === "close") {
           const statusCode = (lastDisconnect?.error as Boom)?.output?.statusCode;
-          const shouldReconnect = statusCode !== DisconnectReason.loggedOut && 
-                                statusCode !== DisconnectReason.connectionClosed &&
-                                statusCode !== DisconnectReason.connectionLost;
+          const errorMessage = (lastDisconnect?.error as any)?.message || 'Unknown error';
+          
+          // More permissive reconnection logic - reconnect for most errors
+          const shouldReconnect = statusCode !== DisconnectReason.loggedOut;
 
           this.log(
             "warn",
-            `Connection closed due to ${lastDisconnect?.error}, status: ${statusCode}, reconnecting: ${shouldReconnect}`
+            `Connection closed: ${errorMessage}, status: ${statusCode}, reconnecting: ${shouldReconnect}`
           );
 
           this.status = "offline";
@@ -151,17 +143,18 @@ export class BotManager {
 
           if (shouldReconnect && this.reconnectAttempts < this.maxReconnectAttempts) {
             this.reconnectAttempts++;
-            this.log("info", `Attempting reconnection (${this.reconnectAttempts}/${this.maxReconnectAttempts})...`);
-            setTimeout(() => this.start(undefined, false), 5000); 
+            const delay = Math.min(5000 * this.reconnectAttempts, 30000);
+            this.log("info", `Attempting reconnection (${this.reconnectAttempts}/${this.maxReconnectAttempts}) in ${delay/1000}s...`);
+            setTimeout(() => this.start(undefined, false), delay); 
           } else {
              if (statusCode === DisconnectReason.loggedOut) {
-               this.log("info", "Logged out from device.");
-               // Clean session dir
+               this.log("info", "Logged out from device. Session cleared.");
                fs.rmSync(this.authDir, { recursive: true, force: true });
                this.sock = null;
                this.status = "offline";
-             } else {
-               this.log("error", "Connection failed permanently. Please try linking again.");
+             } else if (this.reconnectAttempts >= this.maxReconnectAttempts) {
+               this.log("error", "Max reconnection attempts reached. Please restart manually.");
+               this.reconnectAttempts = 0;
                this.status = "error";
              }
           }
@@ -171,7 +164,6 @@ export class BotManager {
           this.reconnectAttempts = 0;
           this.log("info", "Connected to WhatsApp!");
           
-          // Send a self-message or log info
           const user = this.sock?.user;
           if (user) {
             this.log("info", `Logged in as ${user.id.split(":")[0]}`);
@@ -179,13 +171,97 @@ export class BotManager {
         }
       });
 
+      // Handle messages
       this.sock.ev.on("messages.upsert", async (m) => {
         if (m.type === "notify") {
           for (const msg of m.messages) {
             if (this.sock) {
+              // Handle autoread
+              try {
+                const autoreadModule = require("./commands/autoread.js");
+                if (autoreadModule.handleAutoread) {
+                  await autoreadModule.handleAutoread(this.sock, msg);
+                }
+              } catch (e) {}
+
+              // Handle antidelete - store messages
+              try {
+                const antideleteModule = require("./commands/antidelete.js");
+                if (antideleteModule.storeMessage) {
+                  await antideleteModule.storeMessage(this.sock, msg);
+                }
+              } catch (e) {}
+
+              // Handle autostatus - view status updates
+              try {
+                const autostatusModule = require("./commands/autostatus.js");
+                if (autostatusModule.handleStatusUpdate && msg.key?.remoteJid === 'status@broadcast') {
+                  await autostatusModule.handleStatusUpdate(this.sock, m);
+                }
+              } catch (e) {}
+
+              // Handle PM blocker
+              try {
+                const chatId = msg.key.remoteJid;
+                const senderId = msg.key.participant || msg.key.remoteJid || "";
+                const isPrivate = chatId && !chatId.endsWith('@g.us') && !chatId.endsWith('@broadcast');
+                const isFromMe = msg.key.fromMe;
+                
+                if (isPrivate && !isFromMe) {
+                  const pmblockerModule = require("./commands/pmblocker.js");
+                  const state = pmblockerModule.readState();
+                  if (state.enabled) {
+                    const botNumber = this.sock.user?.id.split(':')[0];
+                    const senderNumber = senderId.split('@')[0].split(':')[0];
+                    if (senderNumber !== botNumber) {
+                      // Check if sender is owner
+                      const isOwnerOrSudo = require('./lib/isOwner');
+                      const isOwner = await isOwnerOrSudo(senderId, this.sock, chatId);
+                      if (!isOwner) {
+                        await this.sock.sendMessage(chatId!, { text: state.message });
+                        continue;
+                      }
+                    }
+                  }
+                }
+              } catch (e) {}
+
+              // Handle message revocation (antidelete)
+              try {
+                if (msg.message?.protocolMessage?.type === 0) {
+                  const antideleteModule = require("./commands/antidelete.js");
+                  if (antideleteModule.handleMessageRevocation) {
+                    await antideleteModule.handleMessageRevocation(this.sock, msg);
+                  }
+                }
+              } catch (e) {}
+
               await handleCommand(this.sock, msg);
             }
           }
+        }
+      });
+
+      // Handle call events for anticall
+      this.sock.ev.on("call", async (calls) => {
+        try {
+          const anticallModule = require("./commands/anticall.js");
+          const state = anticallModule.readState();
+          
+          if (state.enabled && this.sock) {
+            for (const call of calls) {
+              if (call.status === "offer") {
+                await this.sock.rejectCall(call.id, call.from);
+                const callerNumber = call.from.split('@')[0];
+                await this.sock.sendMessage(call.from, { 
+                  text: `❌ *Call Rejected*\n\nCalls are blocked on this bot. Please send a text message instead.`
+                });
+                this.log("info", `Rejected call from ${callerNumber}`);
+              }
+            }
+          }
+        } catch (e) {
+          console.error("Anticall error:", e);
         }
       });
 
@@ -211,7 +287,6 @@ export class BotManager {
       this.sock = null;
       this.status = "offline";
       this.qr = null;
-      // Clean session dir
       fs.rmSync(this.authDir, { recursive: true, force: true });
       this.log("info", "Logged out and session cleared.");
     }

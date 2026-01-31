@@ -55,6 +55,16 @@ export async function registerRoutes(
     res.json(logs);
   });
 
+  // Clear Logs
+  app.delete("/api/bot/logs", async (req, res) => {
+    try {
+      await storage.clearLogs();
+      res.json({ success: true, message: "Logs cleared." });
+    } catch (err: any) {
+      res.status(500).json({ message: err.message });
+    }
+  });
+
   // Settings
   app.get(api.settings.get.path, async (req, res) => {
     const settings = await storage.getSettings();
