@@ -64,6 +64,10 @@ export class DatabaseStorage implements IStorage {
       .orderBy(desc(logs.timestamp))
       .limit(limit);
   }
+
+  async clearLogs(): Promise<void> {
+    await db.delete(logs);
+  }
 }
 
 export const storage = new DatabaseStorage();

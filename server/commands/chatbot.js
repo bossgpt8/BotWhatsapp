@@ -146,45 +146,34 @@ async function handleChatbotResponse(sock, chatId, message, userMessage, senderI
     try {
         const botId = sock.user.id;
         const botNumber = botId.split(':')[0];
-        const botLid = sock.user.lid;
-        const botJids = [botId, `${botNumber}@s.whatsapp.net`, `${botNumber}@whatsapp.net`, botLid].filter(Boolean);
-
+        
         let shouldRespond = false;
         let quotedMessage = null;
+        let quotedRole = 'assistant'; // Default to assuming they're replying to the bot
         
         if (isPrivate) {
             const senderNumber = senderId.split('@')[0].split(':')[0];
             if (senderNumber !== botNumber) shouldRespond = true;
         } else {
-            let isBotMentioned = false;
-            let isReplyToBot = false;
-            
             if (message.message?.extendedTextMessage) {
                 const mentionedJid = message.message.extendedTextMessage.contextInfo?.mentionedJid || [];
                 const quotedParticipant = message.message.extendedTextMessage.contextInfo?.participant;
                 const quotedMsg = message.message.extendedTextMessage.contextInfo?.quotedMessage;
                 
-                isBotMentioned = mentionedJid.some(jid => {
-                    const jidNumber = jid.split('@')[0].split(':')[0];
-                    return botJids.some(botJid => jidNumber === botJid.split('@')[0].split(':')[0]);
-                });
+                const isBotMentioned = mentionedJid.some(jid => jid.split('@')[0].split(':')[0] === botNumber);
+                const isReplyToBot = quotedParticipant && quotedParticipant.split('@')[0].split(':')[0] === botNumber;
                 
-                if (quotedParticipant) {
-                    const cleanQuoted = quotedParticipant.replace(/[:@].*$/, '');
-                    isReplyToBot = botJids.some(botJid => botJid.replace(/[:@].*$/, '') === cleanQuoted);
-                    
-                    // Get the quoted message content for context
-                    if (quotedMsg) {
-                        quotedMessage = quotedMsg.conversation || 
-                                       quotedMsg.extendedTextMessage?.text || 
-                                       quotedMsg.imageMessage?.caption ||
-                                       '';
-                    }
+                if (isReplyToBot && quotedMsg) {
+                    quotedMessage = quotedMsg.conversation || 
+                                   quotedMsg.extendedTextMessage?.text || 
+                                   quotedMsg.imageMessage?.caption ||
+                                   '';
                 }
+                
+                shouldRespond = isBotMentioned || isReplyToBot;
             } else if (message.message?.conversation) {
-                isBotMentioned = userMessage.includes(`@${botNumber}`);
+                shouldRespond = userMessage.includes(`@${botNumber}`);
             }
-            shouldRespond = isBotMentioned || isReplyToBot;
         }
 
         if (!shouldRespond) return;
@@ -192,18 +181,23 @@ async function handleChatbotResponse(sock, chatId, message, userMessage, senderI
         let cleanedMessage = userMessage;
         if (!isPrivate) cleanedMessage = cleanedMessage.replace(new RegExp(`@${botNumber}`, 'g'), '').trim();
 
-        // Add quoted context if replying to a previous message
-        let fullContext = cleanedMessage;
-        if (quotedMessage) {
-            fullContext = `[Replying to: "${quotedMessage}"]\n\n${cleanedMessage}`;
+        // Enhanced context: If replying to a message, find it in history or add it
+        const history = getConversation(senderId);
+        if (quotedMessage && history.length > 0) {
+            // Try to find if the quoted message matches any in history
+            const foundIdx = history.findLastIndex(h => h.content === quotedMessage);
+            if (foundIdx === -1) {
+                // If not found, prepending it to user message as context
+                cleanedMessage = `(Replying to: "${quotedMessage}")\n\n${cleanedMessage}`;
+            }
         }
 
         await showTyping(sock, chatId);
         
         // Add user message to conversation memory
-        addToConversation(senderId, 'user', fullContext);
+        addToConversation(senderId, 'user', cleanedMessage);
         
-        const response = await getAIResponse(fullContext, senderId);
+        const response = await getAIResponse(cleanedMessage, senderId);
 
         if (response) {
             // Add bot response to memory

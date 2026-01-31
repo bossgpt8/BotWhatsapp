@@ -45,36 +45,38 @@ export function Terminal({ logs, isLoading, onClearLogs }: TerminalProps) {
         </div>
       </div>
 
-      <ScrollArea className="flex-1 p-4 font-mono text-xs md:text-sm bg-black/90 overflow-y-auto">
-        {isLoading ? (
-          <div className="flex items-center justify-center h-full text-primary/50 gap-2">
-            <Loader2 className="w-4 h-4 animate-spin" />
-            <span>INITIALIZING LOG STREAM...</span>
-          </div>
-        ) : (
-          <div className="space-y-1">
-            {logs?.slice().reverse().map((log, i) => (
-              <div key={i} className="flex gap-3 hover:bg-white/5 p-0.5 rounded transition-colors">
-                <span className="text-muted-foreground select-none shrink-0">
-                  [{log.timestamp ? format(new Date(log.timestamp), "HH:mm:ss") : "--:--:--"}]
-                </span>
-                <span className={`uppercase font-bold shrink-0 w-12 ${
-                  log.level === 'error' ? 'text-red-500' :
-                  log.level === 'warn' ? 'text-yellow-500' :
-                  'text-blue-400'
-                }`}>
-                  {log.level}
-                </span>
-                <span className="text-gray-300 break-all">{log.message}</span>
-              </div>
-            ))}
-            <div ref={bottomRef} />
-            
-            <div className="flex gap-2 text-primary animate-pulse mt-2">
-              <span>_</span>
+      <ScrollArea className="flex-1 p-4 font-mono text-xs md:text-sm bg-black/90">
+        <div className="h-full overflow-y-auto pr-2 custom-scrollbar">
+          {isLoading ? (
+            <div className="flex items-center justify-center h-full text-primary/50 gap-2">
+              <Loader2 className="w-4 h-4 animate-spin" />
+              <span>INITIALIZING LOG STREAM...</span>
             </div>
-          </div>
-        )}
+          ) : (
+            <div className="space-y-1">
+              {logs?.slice().reverse().map((log, i) => (
+                <div key={i} className="flex gap-3 hover:bg-white/5 p-0.5 rounded transition-colors">
+                  <span className="text-muted-foreground select-none shrink-0">
+                    [{log.timestamp ? format(new Date(log.timestamp), "HH:mm:ss") : "--:--:--"}]
+                  </span>
+                  <span className={`uppercase font-bold shrink-0 w-12 ${
+                    log.level === 'error' ? 'text-red-500' :
+                    log.level === 'warn' ? 'text-yellow-500' :
+                    'text-blue-400'
+                  }`}>
+                    {log.level}
+                  </span>
+                  <span className="text-gray-300 break-all">{log.message}</span>
+                </div>
+              ))}
+              <div ref={bottomRef} />
+              
+              <div className="flex gap-2 text-primary animate-pulse mt-2">
+                <span>_</span>
+              </div>
+            </div>
+          )}
+        </div>
       </ScrollArea>
     </div>
   );

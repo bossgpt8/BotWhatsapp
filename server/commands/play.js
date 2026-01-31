@@ -26,9 +26,9 @@ async function playCommand(sock, chatId, senderId, mentionedJids, message, args)
         const urlYt = video.url;
 
         const apis = [
+            `https://api.siputzx.my.id/api/dwnld/ytmp3?url=${encodeURIComponent(urlYt)}`,
             `https://apis-keith.vercel.app/download/dlmp3?url=${encodeURIComponent(urlYt)}`,
-            `https://api.lolhuman.xyz/api/ytaudio?apikey=free&url=${encodeURIComponent(urlYt)}`,
-            `https://itzpire.com/download/yt-mp3?url=${encodeURIComponent(urlYt)}`
+            `https://api.lolhuman.xyz/api/ytaudio?apikey=free&url=${encodeURIComponent(urlYt)}`
         ];
 
         let audioUrl = null;
@@ -39,15 +39,16 @@ async function playCommand(sock, chatId, senderId, mentionedJids, message, args)
                 const response = await axios.get(apiUrl, { timeout: 30000 });
                 const data = response.data;
                 
-                if (data.result?.downloadUrl) {
+                if (data.status && data.data?.dl) {
+                    audioUrl = data.data.dl;
+                    title = data.data.title || title;
+                    break;
+                } else if (data.result?.downloadUrl) {
                     audioUrl = data.result.downloadUrl;
                     title = data.result.title || title;
                     break;
                 } else if (data.result?.link) {
                     audioUrl = data.result.link;
-                    break;
-                } else if (data.link) {
-                    audioUrl = data.link;
                     break;
                 }
             } catch (e) {

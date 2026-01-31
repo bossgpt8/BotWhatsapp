@@ -67,7 +67,7 @@ async function handleAutotypingForMessage(sock, chatId, userMessage) {
             await sock.sendPresenceUpdate('composing', chatId);
             const typingDelay = Math.max(2000, Math.min(5000, userMessage.length * 100));
             await new Promise(resolve => setTimeout(resolve, typingDelay));
-            await sock.sendPresenceUpdate('paused', chatId);
+            // We don't need to send 'paused' explicitly usually, sending message will clear it
             return true;
         } catch (error) {
             return false;

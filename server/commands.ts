@@ -78,15 +78,8 @@ function initCommands() {
 }
 
 // Check if bot is in private mode
-function isPrivateMode(): boolean {
-  try {
-    const modeFile = path.join(__dirname, 'data', 'messageCount.json');
-    if (fs.existsSync(modeFile)) {
-      const data = JSON.parse(fs.readFileSync(modeFile, 'utf-8'));
-      return data.isPublic === false;
-    }
-  } catch (e) {}
-  return false;
+function isPrivateMode(settings: any): boolean {
+  return settings.publicMode === false;
 }
 
 // Check if sender is owner or sudo
@@ -161,8 +154,10 @@ export async function handleCommand(sock: WASocket, msg: proto.IWebMessageInfo) 
     }
   }
 
+  const settings = await storage.getSettings();
+
   // PRIVATE MODE CHECK - Block non-owners if bot is in private mode
-  if (isPrivateMode() && !isFromMe) {
+  if (isPrivateMode(settings) && !isFromMe) {
     const isOwner = await checkIsOwner(sender, sock, remoteJid);
     if (!isOwner) {
       await sock.sendMessage(remoteJid, { 

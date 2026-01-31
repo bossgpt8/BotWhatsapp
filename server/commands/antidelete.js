@@ -149,34 +149,38 @@ async function handleMessageRevocation(sock, revocationMessage) {
         const deletedBy = revocationMessage.participant || revocationMessage.key.participant || revocationMessage.key.remoteJid;
         const ownerNumber = sock.user.id.split(':')[0] + '@s.whatsapp.net';
 
+        // Don't report if bot itself deleted it or owner deleted it
         if (deletedBy.includes(sock.user.id) || deletedBy === ownerNumber) return;
 
         const original = messageStore.get(messageId);
         if (!original) return;
 
+        const chatId = revocationMessage.key.remoteJid;
         const sender = original.sender;
         const senderName = sender.split('@')[0];
 
-        let text = `*🔰 ANTIDELETE REPORT 🔰*\n\n` +
-            `*🗑️ Deleted By:* @${deletedBy.split('@')[0]}\n` +
-            `*👤 Sender:* @${senderName}\n` +
-            `*📱 Number:* ${sender}\n`;
+        let text = `*Nice try 😏 here is what was deleted from @${senderName}:*\n\n`;
 
         if (original.content) {
-            text += `\n*💬 Deleted Message:*\n${original.content}`;
+            text += `"${original.content}"`;
+        } else if (original.mediaType) {
+            text += `[${original.mediaType.toUpperCase()} FILE]`;
         }
 
-        await sock.sendMessage(ownerNumber, { text, mentions: [deletedBy, sender] });
+        // Send to the chat where it was deleted
+        await sock.sendMessage(chatId, { text, mentions: [sender] });
 
+        // If it was media, send the media back too
         if (original.mediaType && fs.existsSync(original.mediaPath)) {
             try {
                 if (original.mediaType === 'image') {
-                    await sock.sendMessage(ownerNumber, { image: { url: original.mediaPath }, caption: `Deleted image from @${senderName}`, mentions: [sender] });
+                    await sock.sendMessage(chatId, { image: { url: original.mediaPath }, caption: `Deleted image from @${senderName}`, mentions: [sender] });
                 } else if (original.mediaType === 'video') {
-                    await sock.sendMessage(ownerNumber, { video: { url: original.mediaPath }, caption: `Deleted video from @${senderName}`, mentions: [sender] });
+                    await sock.sendMessage(chatId, { video: { url: original.mediaPath }, caption: `Deleted video from @${senderName}`, mentions: [sender] });
                 }
             } catch {}
-            try { fs.unlinkSync(original.mediaPath); } catch {}
+            // Keep it in tmp for a bit or unlink
+            // try { fs.unlinkSync(original.mediaPath); } catch {}
         }
 
         messageStore.delete(messageId);

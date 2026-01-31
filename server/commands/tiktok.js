@@ -37,7 +37,8 @@ async function tiktokCommand(sock, chatId, senderId, mentionedJids, message, arg
 
         const apis = [
             `https://api.siputzx.my.id/api/d/tiktok?url=${encodeURIComponent(url)}`,
-            `https://api.hanggts.xyz/download/tiktok?url=${encodeURIComponent(url)}`
+            `https://api.hanggts.xyz/download/tiktok?url=${encodeURIComponent(url)}`,
+            `https://vapis.my.id/api/tiktok?url=${encodeURIComponent(url)}`
         ];
 
         let videoUrl = null;
@@ -47,9 +48,9 @@ async function tiktokCommand(sock, chatId, senderId, mentionedJids, message, arg
             try {
                 const response = await axios.get(apiUrl, { timeout: 15000 });
                 const d = response.data;
-                if (d.status || d.success) {
-                    videoUrl = d.data?.urls?.[0] || d.data?.video_url || d.result?.video || d.url;
-                    title = d.data?.metadata?.title || d.result?.title || title;
+                if (d.status || d.success || d.data) {
+                    videoUrl = d.data?.urls?.[0] || d.data?.video_url || d.result?.video || d.url || d.data?.url;
+                    title = d.data?.metadata?.title || d.result?.title || d.data?.title || title;
                     if (videoUrl) break;
                 }
             } catch (e) { continue; }

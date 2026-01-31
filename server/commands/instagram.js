@@ -75,15 +75,38 @@ async function instagramCommand(sock, chatId, message) {
             react: { text: '🔄', key: message.key }
         });
 
-        const downloadData = await igdl(text);
-        
-        if (!downloadData || !downloadData.data || downloadData.data.length === 0) {
-            return await sock.sendMessage(chatId, { 
-                text: "❌ No media found at the provided link. The post might be private or the link is invalid."
-            });
+        // Use more reliable API for Instagram
+        const apis = [
+            `https://api.siputzx.my.id/api/d/igdl?url=${encodeURIComponent(text)}`,
+            `https://vapis.my.id/api/igdl?url=${encodeURIComponent(text)}`
+        ];
+
+        let mediaData = [];
+        for (const apiUrl of apis) {
+            try {
+                const response = await axios.get(apiUrl, { timeout: 15000 });
+                const d = response.data;
+                if (d.status && d.data) {
+                    mediaData = Array.isArray(d.data) ? d.data : [d.data];
+                    if (mediaData.length > 0) break;
+                }
+            } catch (e) { continue; }
         }
 
-        const mediaData = downloadData.data;
+        if (mediaData.length === 0) {
+            try {
+                const downloadData = await igdl(text);
+                if (downloadData && downloadData.data) {
+                    mediaData = downloadData.data;
+                }
+            } catch (e) {}
+        }
+        
+        if (!mediaData || mediaData.length === 0) {
+            return await sock.sendMessage(chatId, { 
+                text: "❌ No media found at the provided link. The post might be private or the link is invalid."
+            }, { quoted: message });
+        }
         
         // Simple deduplication - just remove exact URL duplicates
         const uniqueMedia = extractUniqueMedia(mediaData);

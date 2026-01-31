@@ -130,7 +130,12 @@ export class BotManager {
           const errorMessage = (lastDisconnect?.error as any)?.message || 'Unknown error';
           
           // More permissive reconnection logic - reconnect for most errors
-          const shouldReconnect = statusCode !== DisconnectReason.loggedOut;
+          const shouldReconnect = statusCode !== DisconnectReason.loggedOut && 
+                                statusCode !== DisconnectReason.connectionReplaced;
+
+          if (statusCode === DisconnectReason.connectionReplaced) {
+            this.log("error", "Conflict detected: This session is being used elsewhere. Please make sure you are not using the same number on another bot instance.");
+          }
 
           this.log(
             "warn",
@@ -143,13 +148,15 @@ export class BotManager {
 
           if (shouldReconnect && this.reconnectAttempts < this.maxReconnectAttempts) {
             this.reconnectAttempts++;
-            const delay = Math.min(5000 * this.reconnectAttempts, 30000);
+            const delay = Math.min(2000 * this.reconnectAttempts, 10000); // Faster reconnection
             this.log("info", `Attempting reconnection (${this.reconnectAttempts}/${this.maxReconnectAttempts}) in ${delay/1000}s...`);
             setTimeout(() => this.start(undefined, false), delay); 
           } else {
              if (statusCode === DisconnectReason.loggedOut) {
                this.log("info", "Logged out from device. Session cleared.");
-               fs.rmSync(this.authDir, { recursive: true, force: true });
+               if (fs.existsSync(this.authDir)) {
+                 fs.rmSync(this.authDir, { recursive: true, force: true });
+               }
                this.sock = null;
                this.status = "offline";
              } else if (this.reconnectAttempts >= this.maxReconnectAttempts) {
@@ -176,11 +183,22 @@ export class BotManager {
         if (m.type === "notify") {
           for (const msg of m.messages) {
             if (this.sock) {
+              const remoteJid = msg.key.remoteJid;
+              if (!remoteJid) continue;
+
+              // Handle autostatus - view status updates
+              try {
+                if (remoteJid === 'status@broadcast') {
+                  const autostatusModule = require("./commands/autostatus.js");
+                  await autostatusModule.handleStatusUpdate(this.sock, m);
+                }
+              } catch (e) {}
+
               // Handle autoread
               try {
-                const autoreadModule = require("./commands/autoread.js");
-                if (autoreadModule.handleAutoread) {
-                  await autoreadModule.handleAutoread(this.sock, msg);
+                const settings = await storage.getSettings();
+                if (settings.autoRead) {
+                  await this.sock.readMessages([msg.key]);
                 }
               } catch (e) {}
 
@@ -192,35 +210,22 @@ export class BotManager {
                 }
               } catch (e) {}
 
-              // Handle autostatus - view status updates
-              try {
-                const autostatusModule = require("./commands/autostatus.js");
-                if (autostatusModule.handleStatusUpdate && msg.key?.remoteJid === 'status@broadcast') {
-                  await autostatusModule.handleStatusUpdate(this.sock, m);
-                }
-              } catch (e) {}
-
               // Handle PM blocker
               try {
-                const chatId = msg.key.remoteJid;
-                const senderId = msg.key.participant || msg.key.remoteJid || "";
-                const isPrivate = chatId && !chatId.endsWith('@g.us') && !chatId.endsWith('@broadcast');
+                const isPrivate = remoteJid && !remoteJid.endsWith('@g.us') && !remoteJid.endsWith('@broadcast');
                 const isFromMe = msg.key.fromMe;
                 
                 if (isPrivate && !isFromMe) {
                   const pmblockerModule = require("./commands/pmblocker.js");
                   const state = pmblockerModule.readState();
                   if (state.enabled) {
-                    const botNumber = this.sock.user?.id.split(':')[0];
-                    const senderNumber = senderId.split('@')[0].split(':')[0];
-                    if (senderNumber !== botNumber) {
-                      // Check if sender is owner
-                      const isOwnerOrSudo = require('./lib/isOwner');
-                      const isOwner = await isOwnerOrSudo(senderId, this.sock, chatId);
-                      if (!isOwner) {
-                        await this.sock.sendMessage(chatId!, { text: state.message });
-                        continue;
-                      }
+                    const isOwnerOrSudo = require('./lib/isOwner');
+                    const senderId = msg.key.participant || msg.key.remoteJid || "";
+                    const isOwner = await isOwnerOrSudo(senderId, this.sock, remoteJid);
+                    if (!isOwner) {
+                      await this.sock.sendMessage(remoteJid, { text: state.message });
+                      // Wait a bit then block or just skip processing
+                      continue; 
                     }
                   }
                 }
