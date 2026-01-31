@@ -11,7 +11,6 @@ export function CyberLayout({ children }: CyberLayoutProps) {
 
   const navItems = [
     { href: "/", label: "Dashboard", icon: LayoutDashboard },
-    { href: "/settings", label: "Protocol Config", icon: Settings },
   ];
 
   return (

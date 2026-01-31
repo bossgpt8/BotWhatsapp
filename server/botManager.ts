@@ -88,7 +88,8 @@ export class BotManager {
           try {
             if (this.sock && !this.sock.authState.creds.registered) {
               this.log("info", "Requesting pairing code from WhatsApp...");
-              const code = await this.sock.requestPairingCode(targetPhoneNumber);
+              const cleanNumber = targetPhoneNumber.replace(/[^0-9]/g, '');
+              const code = await this.sock.requestPairingCode(cleanNumber);
               if (code) {
                 this.pairingCode = code;
                 this.log("info", `Pairing code generated: ${this.pairingCode}`);
@@ -102,7 +103,8 @@ export class BotManager {
           }
         };
         
-        setTimeout(requestPairingCode, 5000);
+        // Wait longer for socket to be ready
+        setTimeout(requestPairingCode, 10000);
       } else {
         this.log("info", "Waiting for QR code from WhatsApp...");
       }
