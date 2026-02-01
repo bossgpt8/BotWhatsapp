@@ -5,7 +5,9 @@ const BOT_IMAGE =
 
 async function helpCommand(sock, chatId, message) {
   const helpMessage = `
-🤖 *BOSS UNIT*
+✨💎✨╔══════════════════╗✨💎✨
+✨💎✨║🤖 *BOSS UNIT* 🤖 ║✨💎✨
+✨💎✨╚══════════════════╝✨💎✨
 📦 Version: ${settings.version || "2.0.0"}
 👑 Owner: ${settings.botOwner || "Israel"}
 
@@ -47,7 +49,8 @@ async function helpCommand(sock, chatId, message) {
 😘 .flirt
 💞 .ship
 
-💡 _Use commands with prefix "."_
+💡 *Use commands with prefix "."*
+*Powered by Boss Unit* ✨🤖✨
 `;
 
   try {
