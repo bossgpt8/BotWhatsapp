@@ -1,20 +1,26 @@
 const isAdmin = require('../lib/isAdmin');
 
-async function muteCommand(sock, chatId, senderId, message, durationInMinutes) {
-    
-
-    const { isSenderAdmin, isBotAdmin } = await isAdmin(sock, chatId, senderId);
-    if (!isBotAdmin) {
-        await sock.sendMessage(chatId, { text: 'Please make the bot an admin first.' }, { quoted: message });
-        return;
-    }
-
-    if (!isSenderAdmin) {
-        await sock.sendMessage(chatId, { text: 'Only group admins can use the mute command.' }, { quoted: message });
-        return;
-    }
-
+async function muteCommand(sock, chatId, senderId, mentionedJids, message, args) {
     try {
+        if (!message || !message.key) return;
+        
+        if (!chatId.endsWith('@g.us')) {
+            return await sock.sendMessage(chatId, { text: '❌ This command can only be used in groups.' }, { quoted: message });
+        }
+
+        const { isSenderAdmin, isBotAdmin } = await isAdmin(sock, chatId, senderId);
+        if (!isBotAdmin) {
+            await sock.sendMessage(chatId, { text: 'Please make the bot an admin first.' }, { quoted: message });
+            return;
+        }
+
+        if (!isSenderAdmin) {
+            await sock.sendMessage(chatId, { text: 'Only group admins can use the mute command.' }, { quoted: message });
+            return;
+        }
+
+        const durationInMinutes = args[0] ? parseInt(args[0]) : undefined;
+
         // Mute the group
         await sock.groupSettingUpdate(chatId, 'announcement');
         

@@ -45,8 +45,8 @@ export function Terminal({ logs, isLoading, onClearLogs }: TerminalProps) {
         </div>
       </div>
 
-      <ScrollArea className="flex-1 p-4 font-mono text-xs md:text-sm bg-black/90">
-        <div className="h-full overflow-y-auto pr-2 custom-scrollbar">
+      <ScrollArea className="flex-1 p-4 font-mono text-xs md:text-sm bg-black/90 h-[340px]">
+        <div className="space-y-1">
           {isLoading ? (
             <div className="flex items-center justify-center h-full text-primary/50 gap-2">
               <Loader2 className="w-4 h-4 animate-spin" />

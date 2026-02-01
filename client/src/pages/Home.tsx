@@ -2,7 +2,7 @@ import { CyberLayout } from "@/components/CyberLayout";
 import { Terminal } from "@/components/Terminal";
 import { StatusCard } from "@/components/StatusCard";
 import { useBotStatus, useBotLogs, useBotAction } from "@/hooks/use-bot";
-import { Power, RotateCcw, LogOut, Play, Smartphone, Shield } from "lucide-react";
+import { Power, RotateCcw, LogOut, Play, Smartphone, Shield, Trash2 } from "lucide-react";
 import QRCode from "react-qr-code";
 import { useState } from "react";
 import { Input } from "@/components/ui/input";
@@ -28,7 +28,7 @@ export default function Home() {
               <span className="text-[10px] font-bold text-primary uppercase tracking-[0.3em]">System Dashboard</span>
             </div>
             <h1 className="text-4xl md:text-5xl font-display font-black tracking-tighter text-white">
-              KNIGHT COMMAND
+              BOSS COMMAND
             </h1>
             <p className="text-muted-foreground font-medium mt-2 max-w-lg">
               Next-generation WhatsApp automation interface. Monitor performance, manage links, and control bot operations from a single unified workspace.
@@ -211,10 +211,26 @@ export default function Home() {
           </div>
           <div className="lg:col-span-1">
             <div className="sticky top-24">
-              <h3 className="text-[10px] font-bold text-primary uppercase tracking-[0.3em] mb-4 flex items-center gap-2">
-                <div className="w-1.5 h-1.5 rounded-full bg-primary" />
-                Live Command Stream
-              </h3>
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-[10px] font-bold text-primary uppercase tracking-[0.3em] flex items-center gap-2">
+                  <div className="w-1.5 h-1.5 rounded-full bg-primary" />
+                  Live Command Stream
+                </h3>
+                <button
+                  onClick={async () => {
+                    try {
+                      await fetch("/api/bot/logs", { method: "DELETE" });
+                      window.location.reload();
+                    } catch (e) {
+                      console.error("Failed to clear logs", e);
+                    }
+                  }}
+                  className="text-[10px] font-bold text-red-500 hover:text-red-400 uppercase tracking-widest flex items-center gap-1"
+                >
+                  <Trash2 className="w-3 h-3" />
+                  Clear Logs
+                </button>
+              </div>
               <div className="rounded-2xl overflow-hidden border border-white/5">
                 <Terminal logs={logs} isLoading={logsLoading} />
               </div>

@@ -1,150 +1,44 @@
-const axios = require('axios');
-const fs = require('fs');
+const { exec } = require('child_process');
 const path = require('path');
+const fs = require('fs');
 
-async function facebookCommand(sock, chatId, message) {
+async function facebookCommand(sock, chatId, senderId, mentionedJids, message, args) {
     try {
-        const text = message.message?.conversation || message.message?.extendedTextMessage?.text;
-        const url = text.split(' ').slice(1).join(' ').trim();
+        const url = args && args.length > 0 ? args[0].trim() : '';
         
-        if (!url) {
+        if (!url || !url.includes('facebook.com')) {
             return await sock.sendMessage(chatId, { 
                 text: "Please provide a Facebook video URL.\nExample: .fb https://www.facebook.com/..."
             }, { quoted: message });
         }
 
-        // Validate Facebook URL
-        if (!url.includes('facebook.com')) {
-            return await sock.sendMessage(chatId, { 
-                text: "That is not a Facebook link."
-            }, { quoted: message });
-        }
-
-        // Send loading reaction
         await sock.sendMessage(chatId, {
-            react: { text: '🔄', key: message.key }
+            text: "⏳ _Downloading Facebook video..._"
+        }, { quoted: message });
+
+        const tmpDir = path.join(process.cwd(), 'tmp');
+        if (!fs.existsSync(tmpDir)) fs.mkdirSync(tmpDir, { recursive: true });
+        const filePath = path.join(tmpDir, `fb_${Date.now()}.mp4`);
+
+        const command = `yt-dlp --output "${filePath}" "${url}"`;
+        
+        exec(command, async (error) => {
+            if (error) {
+                return await sock.sendMessage(chatId, { text: "❌ Facebook download failed." }, { quoted: message });
+            }
+
+            await sock.sendMessage(chatId, {
+                video: { url: filePath },
+                mimetype: "video/mp4",
+                caption: "𝗗𝗢𝗪𝗡𝗟𝗢𝗔𝗗𝗘𝗗 𝗕𝗬 𝗕𝗢𝗦𝗦-𝗕𝗢𝗧"
+            }, { quoted: message });
+
+            if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
         });
 
-        // Resolve share/short URLs to their final destination first
-        let resolvedUrl = url;
-        try {
-            const res = await axios.get(url, { timeout: 20000, maxRedirects: 10, headers: { 'User-Agent': 'Mozilla/5.0' } });
-            const possible = res?.request?.res?.responseUrl;
-            if (possible && typeof possible === 'string') {
-                resolvedUrl = possible;
-            }
-        } catch {
-            // ignore resolution errors; use original url
-        }
-
-        // Multi-API approach for Facebook
-        const apis = [
-            `https://api.hanggts.xyz/download/facebook?url=${encodeURIComponent(resolvedUrl)}`,
-            `https://api.siputzx.my.id/api/d/facebook?url=${encodeURIComponent(resolvedUrl)}`,
-            `https://api.zellapi.autos/download/facebook?url=${encodeURIComponent(resolvedUrl)}`
-        ];
-
-        let fbvid = null;
-        let title = null;
-
-        for (const apiUrl of apis) {
-            try {
-                const response = await axios.get(apiUrl, { timeout: 20000 });
-                const d = response.data;
-                if (d.status || d.success) {
-                    fbvid = d.result?.media?.video_hd || d.result?.media?.video_sd || d.data?.url || d.url;
-                    title = d.result?.info?.title || d.data?.title || "Facebook Video";
-                    if (fbvid) break;
-                }
-            } catch (e) { continue; }
-        }
-
-        if (!fbvid) {
-            return await sock.sendMessage(chatId, { 
-                text: '❌ Failed to get video URL from Facebook.\n\nPossible reasons:\n• Video is private or deleted\n• Link is invalid\n• Video is not available for download\n\nPlease try a different Facebook video link.'
-            }, { quoted: message });
-        }
-
-        // Try URL method first (more reliable)
-        try {
-            const caption = title ? `𝗗𝗢𝗪𝗡𝗟𝗢𝗔𝗗𝗘𝗗 𝗕𝗬 𝗞𝗡𝗜𝗚𝗛𝗧-𝗕𝗢𝗧\n\n📝 Title: ${title}` : "𝗗𝗢𝗪𝗡𝗟𝗢𝗔𝗗𝗘𝗗 𝗕𝗬 𝗞𝗡𝗜𝗚𝗛𝗧-𝗕𝗢𝗧";
-            
-            await sock.sendMessage(chatId, {
-                video: { url: fbvid },
-                mimetype: "video/mp4",
-                caption: caption
-            }, { quoted: message });
-            
-            return;
-        } catch (urlError) {
-            console.error(`URL method failed: ${urlError.message}`);
-            
-            // Fallback to buffer method
-            try {
-                // Create temp directory if it doesn't exist
-                const tmpDir = path.join(process.cwd(), 'tmp');
-                if (!fs.existsSync(tmpDir)) {
-                    fs.mkdirSync(tmpDir, { recursive: true });
-                }
-
-                // Generate temp file path
-                const tempFile = path.join(tmpDir, `fb_${Date.now()}.mp4`);
-
-                // Download the video
-                const videoResponse = await axios({
-                    method: 'GET',
-                    url: fbvid,
-                    responseType: 'stream',
-                    timeout: 60000,
-                    headers: {
-                        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-                        'Accept': 'video/mp4,video/*;q=0.9,*/*;q=0.8',
-                        'Accept-Language': 'en-US,en;q=0.5',
-                        'Referer': 'https://www.facebook.com/'
-                    }
-                });
-
-                const writer = fs.createWriteStream(tempFile);
-                videoResponse.data.pipe(writer);
-
-                await new Promise((resolve, reject) => {
-                    writer.on('finish', resolve);
-                    writer.on('error', reject);
-                });
-
-                // Check if file was downloaded successfully
-                if (!fs.existsSync(tempFile) || fs.statSync(tempFile).size === 0) {
-                    throw new Error('Failed to download video');
-                }
-
-                // Send the video
-                const caption = title ? `𝗗𝗢𝗪𝗡𝗟𝗢𝗔𝗗𝗘𝗗 𝗕𝗬 𝗞𝗡𝗜𝗚𝗛𝗧-𝗕𝗢𝗧\n\n📝 Title: ${title}` : "𝗗𝗢𝗪𝗡𝗟𝗢𝗔𝗗𝗘𝗗 𝗕𝗬 𝗞𝗡𝗜𝗚𝗛𝗧-𝗕𝗢𝗧";
-                
-                await sock.sendMessage(chatId, {
-                    video: { url: tempFile },
-                    mimetype: "video/mp4",
-                    caption: caption
-                }, { quoted: message });
-
-                // Clean up temp file
-                try {
-                    fs.unlinkSync(tempFile);
-                } catch (err) {
-                    console.error('Error cleaning up temp file:', err);
-                }
-                return;
-            } catch (bufferError) {
-                console.error(`Buffer method also failed: ${bufferError.message}`);
-                throw new Error('Both URL and buffer methods failed');
-            }
-        }
-
     } catch (error) {
-        console.error('Error in Facebook command:', error);
-        await sock.sendMessage(chatId, { 
-            text: "An error occurred. API might be down. Error: " + error.message
-        }, { quoted: message });
+        console.error('Error in FB command:', error);
     }
 }
 
-module.exports = facebookCommand; 
+module.exports = facebookCommand;

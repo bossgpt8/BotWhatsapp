@@ -33,8 +33,8 @@ export function CyberLayout({ children }: CyberLayoutProps) {
               <Shield className="w-6 h-6 text-white" />
             </div>
             <div>
-              <h1 className="text-xl font-bold tracking-tight leading-none text-white">KNIGHT<span className="text-primary">BOT</span></h1>
-              <span className="text-[10px] text-muted-foreground font-medium tracking-wider uppercase">Advanced MD Platform</span>
+              <h1 className="text-xl font-bold tracking-tight leading-none text-white">BOSS<span className="text-primary">BOT</span></h1>
+              <span className="text-[10px] text-muted-foreground font-medium tracking-wider uppercase">Advanced WhatsApp Platform</span>
             </div>
           </div>
           

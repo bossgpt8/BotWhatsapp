@@ -10,10 +10,6 @@ export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
-  // Register AI integration routes
-  registerChatRoutes(app);
-  registerImageRoutes(app);
-
   // Bot Status
   app.get(api.bot.status.path, (req, res) => {
     res.json(botManager.getStatus());

@@ -1,5 +1,6 @@
-const yts = require('yt-search');
-const axios = require('axios');
+const { exec } = require('child_process');
+const path = require('path');
+const fs = require('fs');
 
 async function playCommand(sock, chatId, senderId, mentionedJids, message, args) {
     try {
@@ -11,68 +12,34 @@ async function playCommand(sock, chatId, senderId, mentionedJids, message, args)
             }, { quoted: message });
         }
 
-        const { videos } = await yts(searchQuery);
-        if (!videos || videos.length === 0) {
-            return await sock.sendMessage(chatId, { 
-                text: "❌ No songs found for: " + searchQuery
-            }, { quoted: message });
-        }
-
         await sock.sendMessage(chatId, {
             text: "⏳ _Please wait, your download is in progress..._"
         }, { quoted: message });
 
-        const video = videos[0];
-        const urlYt = video.url;
+        const tmpDir = path.join(process.cwd(), 'tmp');
+        if (!fs.existsSync(tmpDir)) fs.mkdirSync(tmpDir, { recursive: true });
+        const fileName = `play_${Date.now()}.mp3`;
+        const filePath = path.join(tmpDir, fileName);
 
-        const apis = [
-            `https://api.siputzx.my.id/api/dwnld/ytmp3?url=${encodeURIComponent(urlYt)}`,
-            `https://apis-keith.vercel.app/download/dlmp3?url=${encodeURIComponent(urlYt)}`,
-            `https://api.lolhuman.xyz/api/ytaudio?apikey=free&url=${encodeURIComponent(urlYt)}`
-        ];
-
-        let audioUrl = null;
-        let title = video.title;
-
-        for (const apiUrl of apis) {
-            try {
-                const response = await axios.get(apiUrl, { timeout: 30000 });
-                const data = response.data;
-                
-                if (data.status && data.data?.dl) {
-                    audioUrl = data.data.dl;
-                    title = data.data.title || title;
-                    break;
-                } else if (data.result?.downloadUrl) {
-                    audioUrl = data.result.downloadUrl;
-                    title = data.result.title || title;
-                    break;
-                } else if (data.result?.link) {
-                    audioUrl = data.result.link;
-                    break;
-                }
-            } catch (e) {
-                continue;
+        const command = `yt-dlp -x --audio-format mp3 --output "${filePath}" "ytsearch1:${searchQuery}"`;
+        
+        exec(command, async (error, stdout, stderr) => {
+            if (error) {
+                console.error('yt-dlp error:', error);
+                return await sock.sendMessage(chatId, { text: "❌ Download failed." }, { quoted: message });
             }
-        }
 
-        if (!audioUrl) {
-            return await sock.sendMessage(chatId, { 
-                text: `🎵 *${title}*\n\n📎 Link: ${urlYt}\n\n❌ Audio download APIs are currently unavailable. Please try the link directly.`
+            await sock.sendMessage(chatId, {
+                audio: { url: filePath },
+                mimetype: "audio/mpeg",
+                fileName: `song.mp3`
             }, { quoted: message });
-        }
 
-        await sock.sendMessage(chatId, {
-            audio: { url: audioUrl },
-            mimetype: "audio/mpeg",
-            fileName: `${title}.mp3`
-        }, { quoted: message });
+            if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
+        });
 
     } catch (error) {
         console.error('Error in play command:', error);
-        await sock.sendMessage(chatId, { 
-            text: "❌ Download failed. Please try again later."
-        }, { quoted: message });
     }
 }
 

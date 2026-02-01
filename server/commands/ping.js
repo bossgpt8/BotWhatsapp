@@ -30,7 +30,7 @@ async function pingCommand(
 ) {
     try {
         const start = Date.now();
-        await sock.sendPresenceUpdate(constatId);
+        // Fixed: removed the undefined constatId reference
         const end = Date.now();
         const ping = end - start;
 

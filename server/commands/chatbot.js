@@ -67,7 +67,8 @@ async function handleChatbotCommand(sock, chatId, senderId, mentionedJids, messa
     }
 
     const isOwnerOrSudo = require('../lib/isOwner');
-    const isOwner = await isOwnerOrSudo(senderId, sock, chatId);
+    const senderNumber = senderId.split('@')[0].split(':')[0];
+    const isOwner = await isOwnerOrSudo(senderNumber, sock, chatId);
     
     let isAdmin = false;
     if (chatId.endsWith('@g.us')) {
@@ -81,6 +82,7 @@ async function handleChatbotCommand(sock, chatId, senderId, mentionedJids, messa
     if (match === 'all') {
         if (!isOwner) {
             await showTyping(sock, chatId);
+            console.log(`[DEBUG] chatbot all attempted by non-owner: ${senderId}`);
             return sock.sendMessage(chatId, { text: '❌ Only the bot owner can use .chatbot all' }, { quoted: message });
         }
         
@@ -267,8 +269,8 @@ Examples of good responses:
                     headers: {
                         'Authorization': `Bearer ${OPENROUTER_API_KEY}`,
                         'Content-Type': 'application/json',
-                        'HTTP-Referer': 'https://boss-unit.replit.app',
-                        'X-Title': 'Boss Unit Bot'
+                        'HTTP-Referer': 'https://replit.com',
+                        'X-Title': 'Boss Bot'
                     },
                     body: JSON.stringify({
                         model: model,
