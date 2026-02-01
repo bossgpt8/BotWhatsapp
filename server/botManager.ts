@@ -88,23 +88,27 @@ export class BotManager {
           try {
             if (this.sock && !this.sock.authState.creds.registered) {
               this.log("info", "Requesting pairing code from WhatsApp...");
-              const cleanNumber = targetPhoneNumber.replace(/[^0-9]/g, '');
+              // Format number: digits only (no spaces, no +, no -)
+              const cleanNumber = targetPhoneNumber.replace(/\D/g, '');
+              this.log("info", `Pairing with sanitized number: ${cleanNumber}`);
+              
               const code = await this.sock.requestPairingCode(cleanNumber);
               if (code) {
                 this.pairingCode = code;
                 this.log("info", `Pairing code generated: ${this.pairingCode}`);
-                this.log("info", "Go to WhatsApp > Settings > Linked Devices > Link a Device > Link with phone number");
+                this.log("info", "SUCCESS: Go to WhatsApp > Settings > Linked Devices > Link a Device > Link with phone number");
                 this.qr = null;
               }
             }
           } catch (err: any) {
-            this.log("error", `Failed to get pairing code: ${err.message || err}`);
+            this.log("error", `WhatsApp Pairing Error: ${err.message || err}`);
             this.status = "error";
           }
         };
         
-        // Wait longer for socket to be ready
-        setTimeout(requestPairingCode, 10000);
+        // Wait 20 seconds to ensure the socket is 100% ready and handshake is complete
+        this.log("info", "Waiting for secure connection before generating code (20s)...");
+        setTimeout(requestPairingCode, 20000);
       } else {
         this.log("info", "Waiting for QR code from WhatsApp...");
       }

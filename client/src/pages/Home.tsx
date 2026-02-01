@@ -28,7 +28,7 @@ export default function Home() {
               <span className="text-[10px] font-bold text-primary uppercase tracking-[0.3em]">System Dashboard</span>
             </div>
             <h1 className="text-4xl md:text-5xl font-display font-black tracking-tighter text-white">
-              BOSS COMMAND
+              KNIGHT COMMAND
             </h1>
             <p className="text-muted-foreground font-medium mt-2 max-w-lg">
               Next-generation WhatsApp automation interface. Monitor performance, manage links, and control bot operations from a single unified workspace.
@@ -67,7 +67,7 @@ export default function Home() {
               <div className="cyber-card p-6 border-primary/20 bg-primary/5">
                 <h3 className="text-xl mb-6 text-primary flex items-center gap-2 font-display font-bold">
                   <Smartphone className="w-5 h-5" /> 
-                  DEVICE LINKING PROTOCOL
+                  LINK YOUR DEVICE
                 </h3>
                 <Tabs defaultValue="qr" className="w-full">
                   <TabsList className="grid w-full grid-cols-2 bg-black/20 border border-white/5 p-1 rounded-xl">
@@ -178,7 +178,7 @@ export default function Home() {
               <div className="cyber-card p-6 bg-gradient-to-br from-primary/5 to-secondary/5 border-white/5">
                 <h3 className="text-lg font-display font-bold mb-4 flex items-center gap-2 uppercase tracking-tight">
                   <Shield className="w-5 h-5 text-primary" /> 
-                  Security Protocol
+                  Bot Security
                 </h3>
                 <div className="space-y-4">
                   {[

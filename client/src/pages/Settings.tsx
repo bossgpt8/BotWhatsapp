@@ -53,9 +53,9 @@ export default function Settings() {
     <CyberLayout>
       <div className="max-w-4xl mx-auto">
         <div className="mb-8">
-          <h2 className="text-3xl mb-2">Protocol Configuration</h2>
+          <h2 className="text-3xl mb-2">Bot Settings</h2>
           <p className="text-muted-foreground font-mono text-sm border-l-2 border-primary pl-4">
-            Modify core operational parameters. Changes apply immediately to active runtime.
+            Manage your bot identity and behavior. Changes apply immediately to active runtime.
           </p>
         </div>
 
