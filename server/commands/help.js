@@ -1,12 +1,12 @@
 const settings = require("../settings");
 
 const BOT_IMAGE =
-  "https://raw.githubusercontent.com/bossgpt8/Boss-Unit-bot/refs/heads/main/file_00000000055471f494730c8bc5e74b5a.png";
+  "https://raw.githubusercontent.com/bossgpt8/BossAI/refs/heads/main/file_00000000055471f494730c8bc5e74b5a.png";
 
 async function helpCommand(sock, chatId, message) {
   const helpMessage = `
-🤖 BOSS UNIT
-📦 Version: ${settings.version || "3.0.0"}
+🤖 *BOSS UNIT*
+📦 Version: ${settings.version || "2.0.0"}
 👑 Owner: ${settings.botOwner || "Israel"}
 
 🌐 *GENERAL*
