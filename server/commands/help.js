@@ -1,95 +1,68 @@
-const settings = require('../settings');
+const settings = require("../settings");
 
-const BOT_IMAGE = "https://raw.githubusercontent.com/bossgpt8/Boss-Unit-bot/refs/heads/main/file_00000000055471f494730c8bc5e74b5a.png";
+const BOT_IMAGE =
+  "https://raw.githubusercontent.com/bossgpt8/Boss-Unit-bot/refs/heads/main/file_00000000055471f494730c8bc5e74b5a.png";
 
-async function helpCommand(sock, chatId, senderId, mentionedJids, message, args) {
-    const helpMessage = `╭━━〔 ⚔️ *BOSS UNIT* ⚔️ 〕━━╮
-┃  *COMMAND CENTER* 
-┃  Version: \`${settings.version || '3.0.0'}\`
-┃  Owner: \`${settings.botOwner || 'Israel'}\`
-╰━━━━━━━━━━━━━━━━━━━╯
+async function helpCommand(sock, chatId, message) {
+  const helpMessage = `
+🤖 BOSS UNIT
+📦 Version: ${settings.version || "3.0.0"}
+👑 Owner: ${settings.botOwner || "Israel"}
 
-*🔥 COMMAND LIST*
+🌐 *GENERAL*
+🆘 .help / .menu
+📡 .ping
+💓 .alive
+👑 .owner
+⏱️ .runtime / .uptime
+😂 .joke  ✨ .quote  📘 .fact
+🌦️ .weather <city>
+📰 .news  🎵 .lyrics
+🎱 .8ball
 
-╭━━━〔 🌐 *GENERAL* 〕━━━╮
-┃ ⚔️ .help / .menu
-┃ ⚔️ .ping
-┃ ⚔️ .alive
-┃ ⚔️ .owner
-┃ ⚔️ .runtime / .uptime
-┃ ⚔️ .joke / .quote / .fact
-┃ ⚔️ .weather <city>
-┃ ⚔️ .news / .lyrics <title>
-┃ ⚔️ .8ball <question>
-╰━━━━━━━━━━━━━━━━━━━╯
+👮 *ADMIN*
+🚫 .ban   👢 .kick   ♻️ .unban
+⬆️ .promote   ⬇️ .demote
+🔇 .mute   🔊 .unmute
+🗑️ .delete   ⚠️ .warn
+🔗 .antilink   🏷️ .antitag
+👋 .welcome   👋 .goodbye
+📢 .tagall   👻 .hidetag
 
-╭━━━〔 👮 *ADMIN* 〕━━━╮
-┃ ⚔️ .ban / .kick / .unban
-┃ ⚔️ .promote / .demote
-┃ ⚔️ .mute / .unmute
-┃ ⚔️ .delete / .warn
-┃ ⚔️ .warnings
-┃ ⚔️ .antilink / .antitag
-┃ ⚔️ .antibadword
-┃ ⚔️ .welcome / .goodbye
-┃ ⚔️ .tagall / .hidetag
-┃ ⚔️ .chatbot / .vv
-╰━━━━━━━━━━━━━━━━━━━╯
+🤖 *AI*
+🧠 .ai   💬 .gpt
+🎨 .imagine   🚀 .sora
 
-╭━━━〔 🔒 *OWNER* 〕━━━╮
-┃ ⚔️ .mode <pub/priv>
-┃ ⚔️ .public / .private
-┃ ⚔️ .clearsession
-┃ ⚔️ .antidelete
-┃ ⚔️ .update / .settings
-┃ ⚔️ .autoread / .anticall
-┃ ⚔️ .autostatus
-┃ ⚔️ .autotyping / .sudo
-╰━━━━━━━━━━━━━━━━━━━╯
+📥 *DOWNLOADS*
+🎶 .play   🎵 .song
+🎬 .video
+🎵 .tiktok
+📘 .facebook
+📸 .instagram
+🎧 .spotify
 
-╭━━━〔 🤖 *AI* 〕━━━╮
-┃ ⚔️ .ai / .gpt
-┃ ⚔️ .imagine / .sora
-╰━━━━━━━━━━━━━━━━━━━╯
+🎯 *FUN*
+💖 .compliment
+😈 .insult
+😘 .flirt
+💞 .ship
 
-╭━━━〔 🎨 *STAMP/IMG* 〕━━━╮
-┃ ⚔️ .sticker / .s
-┃ ⚔️ .removebg / .remini
-┃ ⚔️ .blur / .simage
-┃ ⚔️ .meme / .take
-╰━━━━━━━━━━━━━━━━━━━╯
+💡 _Use commands with prefix "."_
+`;
 
-╭━━━〔 📥 *DOWNLOAD* 〕━━━╮
-┃ ⚔️ .play / .song / .video
-┃ ⚔️ .tiktok / .facebook
-┃ ⚔️ .instagram / .spotify
-╰━━━━━━━━━━━━━━━━━━━╯
-
-╭━━━〔 🎮 *GAMES* 〕━━━╮
-┃ ⚔️ .tictactoe / .trivia
-┃ ⚔️ .hangman / .truth
-┃ ⚔️ .dare / .8ball
-╰━━━━━━━━━━━━━━━━━━━╯
-
-╭━━━〔 🎯 *FUN* 〕━━━╮
-┃ ⚔️ .compliment / .insult
-┃ ⚔️ .flirt / .shayari
-┃ ⚔️ .ship / .simp
-┃ ⚔️ .wasted / .stupid
-╰━━━━━━━━━━━━━━━━━━━╯
-
-*💡 Tip: Use the commands with prefix '.'*
-*Powered by Boss Unit*`;
-
-    try {
-        await sock.sendMessage(chatId, {
-            image: { url: BOT_IMAGE },
-            caption: helpMessage
-        }, { quoted: message });
-    } catch (error) {
-        console.error('Error in help command:', error);
-        await sock.sendMessage(chatId, { text: helpMessage }, { quoted: message });
-    }
+  try {
+    await sock.sendMessage(
+      chatId,
+      {
+        image: { url: BOT_IMAGE },
+        caption: helpMessage,
+      },
+      { quoted: message },
+    );
+  } catch (err) {
+    console.error("Help command error:", err);
+    await sock.sendMessage(chatId, { text: helpMessage });
+  }
 }
 
 module.exports = helpCommand;
