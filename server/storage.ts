@@ -2,12 +2,14 @@ import { db } from "./db";
 import {
   botSettings,
   logs,
+  users,
   type BotSettings,
   type InsertBotSettings,
   type UpdateBotSettings,
   type Log,
+  type User,
 } from "../shared/schema";
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, or } from "drizzle-orm";
 
 export interface IStorage {
   // Settings
@@ -17,9 +19,34 @@ export interface IStorage {
   // Logs
   addLog(level: string, message: string): Promise<Log>;
   getLogs(limit?: number): Promise<Log[]>;
+
+  // Auth
+  getUser(id: string): Promise<User | undefined>;
+  getUserByEmail(email: string): Promise<User | undefined>;
+  getUserByUsername(username: string): Promise<User | undefined>;
+  createUser(user: any): Promise<User>;
 }
 
 export class DatabaseStorage implements IStorage {
+  async getUser(id: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.id, id));
+    return user;
+  }
+
+  async getUserByEmail(email: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.email, email));
+    return user;
+  }
+
+  async getUserByUsername(username: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.username, username));
+    return user;
+  }
+
+  async createUser(insertUser: any): Promise<User> {
+    const [user] = await db.insert(users).values(insertUser).returning();
+    return user;
+  }
   async getSettings(): Promise<BotSettings> {
     const [settings] = await db.select().from(botSettings).limit(1);
     if (!settings) {
