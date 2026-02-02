@@ -1,6 +1,8 @@
 import { Link, useLocation } from "wouter";
-import { LayoutDashboard, Settings, Terminal, Shield, Cpu } from "lucide-react";
+import { LayoutDashboard, Settings, Terminal, Shield, Cpu, LogOut } from "lucide-react";
 import { motion } from "framer-motion";
+import { useFirebaseAuth } from "@/hooks/use-firebase-auth";
+import { logout } from "@/lib/firebase";
 
 interface CyberLayoutProps {
   children: React.ReactNode;
@@ -8,6 +10,7 @@ interface CyberLayoutProps {
 
 export function CyberLayout({ children }: CyberLayoutProps) {
   const [location] = useLocation();
+  const { user } = useFirebaseAuth();
 
   const navItems = [
     { href: "/", label: "Dashboard", icon: LayoutDashboard },
@@ -60,6 +63,26 @@ export function CyberLayout({ children }: CyberLayoutProps) {
                 </Link>
               );
             })}
+            
+            {user && (
+              <div className="flex items-center gap-3 ml-4 pl-4 border-l border-white/10">
+                {user.photoURL && (
+                  <img 
+                    src={user.photoURL} 
+                    alt={user.displayName || "User"} 
+                    className="w-8 h-8 rounded-full border-2 border-primary/50"
+                  />
+                )}
+                <span className="text-xs text-gray-400 hidden md:block">{user.displayName}</span>
+                <button
+                  onClick={() => logout()}
+                  className="p-2 text-gray-400 hover:text-red-400 transition-colors"
+                  title="Logout"
+                >
+                  <LogOut className="w-4 h-4" />
+                </button>
+              </div>
+            )}
           </nav>
         </div>
       </header>

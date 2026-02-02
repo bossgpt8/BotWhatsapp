@@ -67,8 +67,8 @@ async function handleChatbotCommand(sock, chatId, senderId, mentionedJids, messa
     }
 
     const isOwnerOrSudo = require('../lib/isOwner');
-    const senderNumber = senderId.split('@')[0].split(':')[0];
-    const isOwner = await isOwnerOrSudo(senderNumber, sock, chatId);
+    const isOwner = await isOwnerOrSudo(senderId, sock, chatId);
+    console.log(`[DEBUG] chatbot owner check - senderId: ${senderId}, isOwner: ${isOwner}`);
     
     let isAdmin = false;
     if (chatId.endsWith('@g.us')) {
