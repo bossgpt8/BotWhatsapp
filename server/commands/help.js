@@ -1,71 +1,110 @@
-const settings = require("../settings");
+const settings = require('../settings');
 
-const BOT_IMAGE =
-  "https://raw.githubusercontent.com/bossgpt8/BossAI/refs/heads/main/file_00000000055471f494730c8bc5e74b5a.png";
+const BOT_IMAGE = "https://raw.githubusercontent.com/bossgpt8/Boss-Unit-bot/refs/heads/main/file_00000000055471f494730c8bc5e74b5a.png";
 
-async function helpCommand(sock, chatId, message) {
-  const helpMessage = `
-✨💎✨╔══════════════════╗✨💎✨
-✨💎✨║🤖 *BOSS UNIT* 🤖 ║✨💎✨
-✨💎✨╚══════════════════╝✨💎✨
-📦 Version: ${settings.version || "2.0.0"}
-👑 Owner: ${settings.botOwner || "Israel"}
+async function helpCommand(sock, chatId, senderId, mentionedJids, message) {
+  try {
+    await sock.sendMessage(
+      chatId,
+      {
+        image: { url: BOT_IMAGE },
+        caption: `⚔️ *BOSS UNIT HELP*
 
-🌐 *GENERAL*
+📦 Version: ${settings.version || '3.0.0'}
+👑 Owner: ${settings.botOwner || 'Israel'}
+
+👇 Select a category below`,
+        footer: 'Boss Unit • Smart WhatsApp Bot',
+        buttons: [
+          { buttonId: 'help_general', buttonText: { displayText: '🌐 General' }, type: 1 },
+          { buttonId: 'help_admin', buttonText: { displayText: '👮 Admin' }, type: 1 },
+          { buttonId: 'help_ai', buttonText: { displayText: '🤖 AI' }, type: 1 },
+          { buttonId: 'help_download', buttonText: { displayText: '📥 Downloads' }, type: 1 },
+          { buttonId: 'help_fun', buttonText: { displayText: '🎯 Fun & Games' }, type: 1 }
+        ],
+        headerType: 4
+      },
+      { quoted: message }
+    );
+  } catch (err) {
+    console.error('Help error:', err);
+  }
+}
+
+async function sendGeneralHelp(sock, chatId, message) {
+  await sock.sendMessage(chatId, {
+    text: `🌐 *GENERAL COMMANDS*
+
 🆘 .help / .menu
 📡 .ping
 💓 .alive
 👑 .owner
 ⏱️ .runtime / .uptime
-😂 .joke  ✨ .quote  📘 .fact
+😂 .joke   ✨ .quote   📘 .fact
 🌦️ .weather <city>
-📰 .news  🎵 .lyrics
-🎱 .8ball
+📰 .news   🎵 .lyrics
+🎱 .8ball`
+  }, { quoted: message });
+}
 
-👮 *ADMIN*
+async function sendAdminHelp(sock, chatId, message) {
+  await sock.sendMessage(chatId, {
+    text: `👮 *ADMIN COMMANDS*
+
 🚫 .ban   👢 .kick   ♻️ .unban
 ⬆️ .promote   ⬇️ .demote
 🔇 .mute   🔊 .unmute
 🗑️ .delete   ⚠️ .warn
 🔗 .antilink   🏷️ .antitag
 👋 .welcome   👋 .goodbye
-📢 .tagall   👻 .hidetag
+📢 .tagall   👻 .hidetag`
+  }, { quoted: message });
+}
 
-🤖 *AI*
-🧠 .ai   💬 .gpt
-🎨 .imagine   🚀 .sora
+async function sendAIHelp(sock, chatId, message) {
+  await sock.sendMessage(chatId, {
+    text: `🤖 *AI COMMANDS*
 
-📥 *DOWNLOADS*
+🧠 .ai
+💬 .gpt
+🎨 .imagine
+🚀 .sora`
+  }, { quoted: message });
+}
+
+async function sendDownloadHelp(sock, chatId, message) {
+  await sock.sendMessage(chatId, {
+    text: `📥 *DOWNLOAD COMMANDS*
+
 🎶 .play   🎵 .song
 🎬 .video
 🎵 .tiktok
 📘 .facebook
 📸 .instagram
-🎧 .spotify
+🎧 .spotify`
+  }, { quoted: message });
+}
 
-🎯 *FUN*
+async function sendFunHelp(sock, chatId, message) {
+  await sock.sendMessage(chatId, {
+    text: `🎯 *FUN & GAMES*
+
+❌⭕ .tictactoe
+🧠 .trivia
+🪢 .hangman
+😈 .truth   😜 .dare
 💖 .compliment
 😈 .insult
 😘 .flirt
-💞 .ship
-
-💡 *Use commands with prefix "."*
-*Powered by Boss Unit* ✨🤖✨
-`;
-
-  try {
-    await sock.sendMessage(
-      chatId,
-      {
-        image: { url: BOT_IMAGE },
-        caption: helpMessage,
-      },
-      { quoted: message },
-    );
-  } catch (err) {
-    console.error("Help command error:", err);
-    await sock.sendMessage(chatId, { text: helpMessage });
-  }
+💞 .ship`
+  }, { quoted: message });
 }
 
-module.exports = helpCommand;
+module.exports = {
+  execute: helpCommand,
+  sendGeneralHelp,
+  sendAdminHelp,
+  sendAIHelp,
+  sendDownloadHelp,
+  sendFunHelp
+};

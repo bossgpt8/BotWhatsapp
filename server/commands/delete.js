@@ -35,7 +35,7 @@ async function deleteCommand(sock, chatId, senderId, mentionedJids, message, arg
                 remoteJid: chatId,
                 fromMe: false,
                 id: quotedStanzaId,
-                participant: quotedParticipant || senderId
+                participant: quotedParticipant
             }
         });
 

@@ -179,7 +179,44 @@ export class BotManager {
         }
       });
 
+      // Handle group participants update (welcome/goodbye)
+      this.sock.ev.on("group-participants.update", async (ev) => {
+        try {
+          const { id, participants, action } = ev;
+          if (action === 'add') {
+            const welcomeModule = require("./commands/welcome.js");
+            if (welcomeModule.handleJoinEvent) {
+              await welcomeModule.handleJoinEvent(this.sock, id, participants);
+            }
+          } else if (action === 'remove') {
+            const goodbyeModule = require("./commands/goodbye.js");
+            if (goodbyeModule.handleLeaveEvent) {
+              await goodbyeModule.handleLeaveEvent(this.sock, id, participants);
+            }
+          }
+        } catch (e) {
+          console.error("Welcome/Goodbye error:", e);
+        }
+      });
+
       // Handle messages
+      // Handle message revocation (antidelete)
+      this.sock.ev.on("messages.upsert", async (m) => {
+        if (m.type === "notify") {
+          for (const msg of m.messages) {
+            if (msg.message?.protocolMessage?.type === 0) {
+              const remoteJid = msg.key.remoteJid;
+              if (remoteJid && this.sock) {
+                const antideleteModule = require("./commands/antidelete.js");
+                if (antideleteModule.handleMessageRevocation) {
+                  await antideleteModule.handleMessageRevocation(this.sock, msg);
+                }
+              }
+            }
+          }
+        }
+      });
+
       this.sock.ev.on("messages.upsert", async (m) => {
         if (m.type === "notify") {
           for (const msg of m.messages) {
@@ -195,10 +232,19 @@ export class BotManager {
                 }
               } catch (e) {}
 
+              // Handle autotyping
+              try {
+                const settings = await storage.getSettings();
+                if (settings.autoRead && this.sock) {
+                   // Typing indicator before reading/responding
+                   await this.sock.sendPresenceUpdate('composing', remoteJid);
+                }
+              } catch (e) {}
+
               // Handle autoread
               try {
                 const settings = await storage.getSettings();
-                if (settings.autoRead) {
+                if (settings.autoRead && this.sock) {
                   await this.sock.readMessages([msg.key]);
                 }
               } catch (e) {}
@@ -210,6 +256,14 @@ export class BotManager {
                   await antideleteModule.storeMessage(this.sock, msg);
                 }
               } catch (e) {}
+
+              // Status View - Autostatus
+              if (remoteJid === 'status@broadcast') {
+                try {
+                  await this.sock.readMessages([msg.key]);
+                  this.log("info", `Automatically viewed status from ${msg.pushName || 'someone'}`);
+                } catch (e) {}
+              }
 
               // Handle PM blocker
               try {

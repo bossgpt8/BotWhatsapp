@@ -115,6 +115,16 @@ export async function handleCommand(sock: WASocket, msg: proto.IWebMessageInfo) 
   
   const prefix = "."; 
   if (!content.startsWith(prefix)) {
+    // Handle autoread logic if enabled
+    try {
+      if (!isFromMe) {
+        const settings = await storage.getSettings();
+        if (settings.autoRead) {
+          await sock.readMessages([msg.key]);
+        }
+      }
+    } catch (e) {}
+
     // Handle chatbot response if enabled (for non-commands)
     if (isFromMe) return;
 
@@ -145,6 +155,15 @@ export async function handleCommand(sock: WASocket, msg: proto.IWebMessageInfo) 
 
   // Resolve command aliases
   const originalCommand = commandName;
+  
+  // WhatsApp Channel Redirection
+  if (remoteJid.includes('@newsletter')) {
+    if (commandName === 'ping' || commandName === 'alive' || commandName === 'runtime') {
+       await sock.sendMessage(remoteJid, { text: "Join our official channel for updates: https://whatsapp.com/channel/..." });
+       return;
+    }
+  }
+
   if (COMMAND_ALIASES[commandName]) {
     commandName = COMMAND_ALIASES[commandName];
     
@@ -156,12 +175,24 @@ export async function handleCommand(sock: WASocket, msg: proto.IWebMessageInfo) 
 
   const settings = await storage.getSettings();
 
+  // Handle Button Responses
+  if (msg.message?.buttonsResponseMessage) {
+    const id = msg.message.buttonsResponseMessage.selectedButtonId;
+    const helpModule = require("./commands/help.js");
+    
+    if (id === 'help_general') return helpModule.sendGeneralHelp(sock, remoteJid, msg);
+    if (id === 'help_admin') return helpModule.sendAdminHelp(sock, remoteJid, msg);
+    if (id === 'help_ai') return helpModule.sendAIHelp(sock, remoteJid, msg);
+    if (id === 'help_download') return helpModule.sendDownloadHelp(sock, remoteJid, msg);
+    if (id === 'help_fun') return helpModule.sendFunHelp(sock, remoteJid, msg);
+  }
+
   // PRIVATE MODE CHECK - Block non-owners if bot is in private mode
   if (isPrivateMode(settings) && !isFromMe) {
     const isOwner = await checkIsOwner(sender, sock, remoteJid);
     if (!isOwner) {
       await sock.sendMessage(remoteJid, { 
-        text: "🔒 *Bot is in private mode*\n\nOnly the owner can use commands right now." 
+        text: "🔒 *PRIVATE ACCESS ONLY*\n\nBoss Bot is currently in private mode. Only the owner can use commands." 
       }, { quoted: msg });
       return;
     }

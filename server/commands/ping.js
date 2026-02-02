@@ -47,8 +47,7 @@ async function pingCommand(
         await sock.sendMessage(
             chatId,
             {
-                image: { url: BOT_IMAGE },
-                caption: botInfo,
+                text: botInfo,
             },
             { quoted: message },
         );

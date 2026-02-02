@@ -1,119 +1,49 @@
-const axios = require('axios');
-const yts = require('yt-search');
-
-const AXIOS_DEFAULTS = {
-    timeout: 60000,
-    headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-        'Accept': 'application/json, text/plain, */*'
-    }
-};
-
-async function tryRequest(getter, attempts = 3) {
-    let lastError;
-    for (let attempt = 1; attempt <= attempts; attempt++) {
-        try {
-            return await getter();
-        } catch (err) {
-            lastError = err;
-            if (attempt < attempts) {
-                await new Promise(r => setTimeout(r, 1000 * attempt));
-            }
-        }
-    }
-    throw lastError;
-}
-
-async function getYupraVideoByUrl(youtubeUrl) {
-    const apiUrl = `https://api.yupra.my.id/api/downloader/ytmp4?url=${encodeURIComponent(youtubeUrl)}`;
-    const res = await tryRequest(() => axios.get(apiUrl, AXIOS_DEFAULTS));
-    if (res?.data?.success && res?.data?.data?.download_url) {
-        return {
-            download: res.data.data.download_url,
-            title: res.data.data.title,
-            thumbnail: res.data.data.thumbnail
-        };
-    }
-    throw new Error('Yupra returned no download');
-}
-
-async function getOkatsuVideoByUrl(youtubeUrl) {
-    const apiUrl = `https://okatsu-rolezapiiz.vercel.app/downloader/ytmp4?url=${encodeURIComponent(youtubeUrl)}`;
-    const res = await tryRequest(() => axios.get(apiUrl, AXIOS_DEFAULTS));
-    if (res?.data?.result?.mp4) {
-        return { download: res.data.result.mp4, title: res.data.result.title };
-    }
-    throw new Error('Okatsu ytmp4 returned no mp4');
-}
+const { exec } = require('child_process');
+const path = require('path');
+const fs = require('fs');
 
 async function videoCommand(sock, chatId, senderId, mentionedJids, message, args) {
     try {
-        const searchQuery = args && args.length > 0 ? args.join(' ').trim() : '';
+        const url = args && args.length > 0 ? args[0].trim() : '';
         
-        if (!searchQuery) {
-            await sock.sendMessage(chatId, { text: '🎬 What video do you want to download?\n\nUsage: .video <video name or URL>' }, { quoted: message });
-            return;
-        }
-
-        let videoUrl = '';
-        let videoTitle = '';
-        let videoThumbnail = '';
-        
-        if (searchQuery.startsWith('http://') || searchQuery.startsWith('https://')) {
-            videoUrl = searchQuery;
-        } else {
-            const { videos } = await yts(searchQuery);
-            if (!videos || videos.length === 0) {
-                await sock.sendMessage(chatId, { text: '❌ No videos found!' }, { quoted: message });
-                return;
-            }
-            videoUrl = videos[0].url;
-            videoTitle = videos[0].title;
-            videoThumbnail = videos[0].thumbnail;
-        }
-
-        try {
-            const ytId = (videoUrl.match(/(?:youtu\.be\/|v=)([a-zA-Z0-9_-]{11})/) || [])[1];
-            const thumb = videoThumbnail || (ytId ? `https://i.ytimg.com/vi/${ytId}/sddefault.jpg` : undefined);
-            const captionTitle = videoTitle || searchQuery;
-            if (thumb) {
-                await sock.sendMessage(chatId, {
-                    image: { url: thumb },
-                    caption: `*${captionTitle}*\n⏳ Downloading...`
-                }, { quoted: message });
-            }
-        } catch (e) {}
-
-        let urls = videoUrl.match(/(?:https?:\/\/)?(?:youtu\.be\/|(?:www\.|m\.)?youtube\.com\/(?:watch\?v=|v\/|embed\/|shorts\/|playlist\?list=)?)([a-zA-Z0-9_-]{11})/gi);
-        if (!urls) {
-            await sock.sendMessage(chatId, { text: '❌ This is not a valid YouTube link!' }, { quoted: message });
-            return;
-        }
-
-        let videoData;
-        try {
-            videoData = await getYupraVideoByUrl(videoUrl);
-        } catch (e1) {
-            try {
-                videoData = await getOkatsuVideoByUrl(videoUrl);
-            } catch (e2) {
-                await sock.sendMessage(chatId, { 
-                    text: `🎬 *${videoTitle || 'Video'}*\n\n📎 Link: ${videoUrl}\n\n❌ Video download APIs are currently unavailable.`
-                }, { quoted: message });
-                return;
-            }
+        if (!url) {
+            return await sock.sendMessage(chatId, { 
+                text: "🎬 Please provide a video URL (YouTube, Facebook, etc).\nExample: .video https://www.youtube.com/watch?v=..."
+            }, { quoted: message });
         }
 
         await sock.sendMessage(chatId, {
-            video: { url: videoData.download },
-            mimetype: 'video/mp4',
-            fileName: `${videoData.title || videoTitle || 'video'}.mp4`,
-            caption: `*${videoData.title || videoTitle || 'Video'}*\n\n> *_Downloaded by Boss MD_*`
+            text: "⏳ _Downloading video (yt-dlp)..._"
         }, { quoted: message });
 
+        const tmpDir = path.join(process.cwd(), 'tmp');
+        if (!fs.existsSync(tmpDir)) fs.mkdirSync(tmpDir, { recursive: true });
+        const filePath = path.join(tmpDir, `video_${Date.now()}.mp4`);
+
+        const command = `yt-dlp -f "bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best" --output "${filePath}" "${url}"`;
+        
+        exec(command, async (error) => {
+            if (error) {
+                return await sock.sendMessage(chatId, { text: "❌ Video download failed." }, { quoted: message });
+            }
+
+            // Get metadata using yt-dlp --print
+            const metaCommand = `yt-dlp --print "%(title)s (%(view_count)s views)" "${url}"`;
+            exec(metaCommand, async (metaError, metaOut) => {
+                const title = metaOut ? metaOut.trim() : "video";
+                
+                await sock.sendMessage(chatId, {
+                    video: { url: filePath },
+                    mimetype: "video/mp4",
+                    caption: `*${title}*\n\n> *_Downloaded by Boss MD_*`
+                }, { quoted: message });
+
+                if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
+            });
+        });
+
     } catch (error) {
-        console.error('[VIDEO] Command Error:', error?.message || error);
-        await sock.sendMessage(chatId, { text: '❌ Download failed: ' + (error?.message || 'Unknown error') }, { quoted: message });
+        console.error('Error in video command:', error);
     }
 }
 

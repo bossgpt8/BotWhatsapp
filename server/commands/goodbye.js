@@ -28,6 +28,7 @@ async function handleLeaveEvent(sock, id, participants) {
     // Get group metadata
     const groupMetadata = await sock.groupMetadata(id);
     const groupName = groupMetadata.subject;
+    const totalMembers = groupMetadata.participants.length;
 
     // Send goodbye message for each leaving participant
     for (const participant of participants) {
@@ -59,10 +60,11 @@ async function handleLeaveEvent(sock, id, participants) {
             if (customMessage) {
                 finalMessage = customMessage
                     .replace(/{user}/g, `@${displayName}`)
+                    .replace(/{count}/g, totalMembers.toString())
                     .replace(/{group}/g, groupName);
             } else {
                 // Default message if no custom message is set
-                finalMessage = ` *@${displayName}* we will never miss you! `;
+                finalMessage = `╭╼━≪•𝙻𝙴𝙰𝚅𝙴•≫━╾╮\n┃𝙶𝙾𝙾𝙳𝙱𝚈𝙴: @${displayName} 👋\n┃Remaining: #${totalMembers}\n╰━━━━━━━━━━━━━━━╯\n\n *@${displayName}* we will never miss you! `;
             }
             
             // Try to send with image first (always try images)
@@ -79,7 +81,7 @@ async function handleLeaveEvent(sock, id, participants) {
                 }
                 
                 // Construct API URL for goodbye image
-                const apiUrl = `https://api.some-random-api.com/welcome/img/2/gaming1?type=leave&textcolor=red&username=${encodeURIComponent(displayName)}&guildName=${encodeURIComponent(groupName)}&memberCount=${groupMetadata.participants.length}&avatar=${encodeURIComponent(profilePicUrl)}`;
+                const apiUrl = `https://api.some-random-api.com/welcome/img/2/gaming1?type=leave&textcolor=red&username=${encodeURIComponent(displayName)}&guildName=${encodeURIComponent(groupName)}&memberCount=${totalMembers}&avatar=${encodeURIComponent(profilePicUrl)}`;
                 
                 // Fetch the goodbye image
                 const response = await fetch(apiUrl);

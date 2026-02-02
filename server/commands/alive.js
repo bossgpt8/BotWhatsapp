@@ -37,8 +37,7 @@ async function aliveCommand(
         await sock.sendMessage(
             chatId,
             {
-                image: { url: BOT_IMAGE },
-                caption: `╭━━〔 ⚔️ *BOSS UNIT* ⚔️ 〕━━╮
+                text: `╭━━〔 ⚔️ *BOSS UNIT* ⚔️ 〕━━╮
 ┃ 🤖 *SYSTEM*  : \`ACTIVE\`
 ┃ 🔖 *VERSION* : \`${settings.version}\`
 ┃ ⏱️ *UPTIME*  : \`${uptime}\`

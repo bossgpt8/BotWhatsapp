@@ -21,7 +21,7 @@ async function playCommand(sock, chatId, senderId, mentionedJids, message, args)
         const fileName = `play_${Date.now()}.mp3`;
         const filePath = path.join(tmpDir, fileName);
 
-        const command = `yt-dlp -x --audio-format mp3 --output "${filePath}" "ytsearch1:${searchQuery}"`;
+        const command = `yt-dlp -x --audio-format mp3 --add-metadata --embed-thumbnail --output "${filePath}" "ytsearch1:${searchQuery}"`;
         
         exec(command, async (error, stdout, stderr) => {
             if (error) {
@@ -29,13 +29,19 @@ async function playCommand(sock, chatId, senderId, mentionedJids, message, args)
                 return await sock.sendMessage(chatId, { text: "❌ Download failed." }, { quoted: message });
             }
 
-            await sock.sendMessage(chatId, {
-                audio: { url: filePath },
-                mimetype: "audio/mpeg",
-                fileName: `song.mp3`
-            }, { quoted: message });
+            // Get metadata using yt-dlp --print
+            const metaCommand = `yt-dlp --print "%(title)s - %(uploader)s (%(view_count)s views)" "ytsearch1:${searchQuery}"`;
+            exec(metaCommand, async (metaError, metaOut) => {
+                const title = metaOut ? metaOut.trim() : "song.mp3";
+                
+                await sock.sendMessage(chatId, {
+                    audio: { url: filePath },
+                    mimetype: "audio/mpeg",
+                    fileName: `${title}.mp3`
+                }, { quoted: message });
 
-            if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
+                if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
+            });
         });
 
     } catch (error) {

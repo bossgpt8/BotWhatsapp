@@ -13,18 +13,19 @@ async function facebookCommand(sock, chatId, senderId, mentionedJids, message, a
         }
 
         await sock.sendMessage(chatId, {
-            text: "⏳ _Downloading Facebook video..._"
+            text: "⏳ _Downloading Facebook video (yt-dlp)..._"
         }, { quoted: message });
 
         const tmpDir = path.join(process.cwd(), 'tmp');
         if (!fs.existsSync(tmpDir)) fs.mkdirSync(tmpDir, { recursive: true });
         const filePath = path.join(tmpDir, `fb_${Date.now()}.mp4`);
 
-        const command = `yt-dlp --output "${filePath}" "${url}"`;
+        // Use generic mp4 container for better compatibility
+        const command = `yt-dlp -f "bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best" --output "${filePath}" "${url}"`;
         
         exec(command, async (error) => {
             if (error) {
-                return await sock.sendMessage(chatId, { text: "❌ Facebook download failed." }, { quoted: message });
+                return await sock.sendMessage(chatId, { text: "❌ Facebook download failed. Try another link." }, { quoted: message });
             }
 
             await sock.sendMessage(chatId, {

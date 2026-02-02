@@ -1,54 +1,59 @@
-const axios = require('axios');
+const { exec } = require('child_process');
+const path = require('path');
+const fs = require('fs');
 
-async function spotifyCommand(sock, chatId, message) {
+async function spotifyCommand(sock, chatId, senderId, mentionedJids, message, args) {
     try {
-        const rawText = message.message?.conversation?.trim() ||
-            message.message?.extendedTextMessage?.text?.trim() ||
-            message.message?.imageMessage?.caption?.trim() ||
-            message.message?.videoMessage?.caption?.trim() ||
-            '';
-
-        const used = (rawText || '').split(/\s+/)[0] || '.spotify';
-        const query = rawText.slice(used.length).trim();
-
+        const query = args && args.length > 0 ? args.join(' ').trim() : '';
+        
         if (!query) {
-            await sock.sendMessage(chatId, { text: 'Usage: .spotify <song/artist/keywords>\nExample: .spotify con calma' }, { quoted: message });
-            return;
+            return await sock.sendMessage(chatId, { 
+                text: "🎧 Please provide a Spotify link or song name.\nExample: .spotify https://open.spotify.com/track/..."
+            }, { quoted: message });
         }
 
-        const apiUrl = `https://okatsu-rolezapiiz.vercel.app/search/spotify?q=${encodeURIComponent(query)}`;
-        const { data } = await axios.get(apiUrl, { timeout: 20000, headers: { 'user-agent': 'Mozilla/5.0' } });
-
-        if (!data?.status || !data?.result) {
-            throw new Error('No result from Spotify API');
-        }
-
-        const r = data.result;
-        const audioUrl = r.audio;
-        if (!audioUrl) {
-            await sock.sendMessage(chatId, { text: 'No downloadable audio found for this query.' }, { quoted: message });
-            return;
-        }
-
-        const caption = `🎵 ${r.title || r.name || 'Unknown Title'}\n👤 ${r.artist || ''}\n⏱ ${r.duration || ''}\n🔗 ${r.url || ''}`.trim();
-
-         // Send cover and info as a follow-up (optional)
-         if (r.thumbnails) {
-            await sock.sendMessage(chatId, { image: { url: r.thumbnails }, caption }, { quoted: message });
-        } else if (caption) {
-            await sock.sendMessage(chatId, { text: caption }, { quoted: message });
-        }
         await sock.sendMessage(chatId, {
-            audio: { url: audioUrl },
-            mimetype: 'audio/mpeg',
-            fileName: `${(r.title || r.name || 'track').replace(/[\\/:*?"<>|]/g, '')}.mp3`
+            text: "⏳ _Downloading from Spotify (via yt-dlp)..._"
         }, { quoted: message });
 
-       
+        const tmpDir = path.join(process.cwd(), 'tmp');
+        if (!fs.existsSync(tmpDir)) fs.mkdirSync(tmpDir, { recursive: true });
+        const filePath = path.join(tmpDir, `spotify_${Date.now()}.mp3`);
+
+        // Using -x for audio extraction and --audio-format mp3
+        const command = `yt-dlp -x --audio-format mp3 --add-metadata --embed-thumbnail --output "${filePath}" "${query}"`;
+        
+        exec(command, async (error) => {
+            if (error) {
+                const searchCommand = `yt-dlp -x --audio-format mp3 --add-metadata --embed-thumbnail --output "${filePath}" "ytsearch1:${query}"`;
+                exec(searchCommand, async (searchError) => {
+                    if (searchError) {
+                        return await sock.sendMessage(chatId, { text: "❌ Spotify download failed." }, { quoted: message });
+                    }
+                    await sendFile(sock, chatId, filePath, query, message);
+                });
+            } else {
+                await sendFile(sock, chatId, filePath, query, message);
+            }
+        });
 
     } catch (error) {
-        console.error('[SPOTIFY] error:', error?.message || error);
-        await sock.sendMessage(chatId, { text: 'Failed to fetch Spotify audio. Try another query later.' }, { quoted: message });
+        console.error('Error in Spotify command:', error);
+    }
+}
+
+async function sendFile(sock, chatId, filePath, query, message) {
+    if (fs.existsSync(filePath)) {
+        const metaCommand = `yt-dlp --print "%(title)s - %(uploader)s" "ytsearch1:${query}"`;
+        exec(metaCommand, async (metaError, metaOut) => {
+            const title = metaOut ? metaOut.trim() : "spotify_song";
+            await sock.sendMessage(chatId, {
+                audio: { url: filePath },
+                mimetype: "audio/mpeg",
+                fileName: `${title}.mp3`
+            }, { quoted: message });
+            fs.unlinkSync(filePath);
+        });
     }
 }
 
