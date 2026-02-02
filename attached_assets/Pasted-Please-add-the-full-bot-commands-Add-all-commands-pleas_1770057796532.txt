@@ -1,0 +1,19 @@
+Please add the full bot commands
+
+Add all commands please
+I want my bot to stand out and be the best please give it the best tweak you have, I have a lot of competitors
+PLEASE 🙏☹️😭
+
+Please add all commands there are 111 commands files in the command folder, 9 commands in data folder and there are commands in lib folder
+Please use all
+Also this command .chatbot all, you are supposed to create a file for it too but you didn't so where did you put it
+
+For the media downloads
+The way it download is poor it just says downloading...... And then sends the extracted media it is supposed maybe it is music the music name, music artist, how many views etc
+The . welcome and . goodbye commands are not working a member joined and it didn't welcome them same as goodbye welcome will put the person name group name group description and number of rank the member falls under and the total numbers
+Then goodbye will show the same then minus one member that decrease by one
+
+Also I noticed that it is only me that can use a bot I think it is because once one account is linked the site sees only one account that means nobody can link account again so I'm thinking of we should use sign in or sign up to handle that place so the first thing that shows before the normal page shows is signing or sign up we will use Google sign in and email sign in and create account to you out forgot password you put my copyright so we are going to use firebase so if they login with their email or if they are logged in and firebase is that that email I have not been used or there's no bot linked to the email so they can link a bot but if a email signs in and maybe a bot is active you know automatically date they can't create or add another bot again you understand what I'm trying to say right
+So after signing the real deal shows also I can see that you had coded my number into some of the files like owner JS hope it won't cause any issues please I don't want any issues everybody should be able to use the bot not only me everybody everybody can use it fix everything now if you try to break anything or scatter my code I will sue you and fight charges again
+
+Maybe you will use firestore to save user sessions that is to detect if they have a bot active or not or just do whatever is good

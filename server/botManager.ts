@@ -78,38 +78,51 @@ export class BotManager {
       });
 
       const targetPhoneNumber = phoneNumber;
+      let pairingCodeRequested = false;
       
       this.sock.ev.on("creds.update", saveCreds);
       
       if (targetPhoneNumber) {
         this.log("info", `Will request pairing code for ${targetPhoneNumber}...`);
-        
-        const requestPairingCode = async () => {
-          try {
-            if (this.sock && !this.sock.authState.creds.registered) {
-              this.log("info", "Requesting pairing code from WhatsApp...");
-              const cleanNumber = targetPhoneNumber.replace(/\D/g, '');
-              const code = await this.sock.requestPairingCode(cleanNumber);
-              if (code) {
-                this.pairingCode = code;
-                this.log("info", `Pairing code generated: ${this.pairingCode}`);
-                this.log("info", "Go to WhatsApp > Settings > Linked Devices > Link a Device > Link with phone number");
-                this.qr = null;
-              }
-            }
-          } catch (err: any) {
-            this.log("error", `Failed to get pairing code: ${err.message || err}`);
-            this.status = "error";
-          }
-        };
-        
-        setTimeout(requestPairingCode, 15000);
       } else {
         this.log("info", "Waiting for QR code from WhatsApp...");
       }
+      
+      // Request pairing code helper function
+      const requestPairingCode = async () => {
+        if (pairingCodeRequested) return;
+        
+        try {
+          if (this.sock && !this.sock.authState.creds.registered && targetPhoneNumber) {
+            pairingCodeRequested = true;
+            this.log("info", "Socket ready - Requesting pairing code from WhatsApp...");
+            const cleanNumber = targetPhoneNumber.replace(/\D/g, '');
+            
+            // Small delay to ensure socket is fully ready
+            await new Promise(resolve => setTimeout(resolve, 3000));
+            
+            const code = await this.sock.requestPairingCode(cleanNumber);
+            if (code) {
+              this.pairingCode = code;
+              this.log("info", `Pairing code generated: ${this.pairingCode}`);
+              this.log("info", "Go to WhatsApp > Settings > Linked Devices > Link a Device > Link with phone number");
+              this.qr = null;
+            }
+          }
+        } catch (err: any) {
+          this.log("error", `Failed to get pairing code: ${err.message || err}`);
+          pairingCodeRequested = false; // Allow retry
+        }
+      };
 
       this.sock.ev.on("connection.update", async (update: Partial<ConnectionState>) => {
         const { connection, lastDisconnect, qr } = update;
+
+        // Request pairing code when socket is connecting and ready (not open yet)
+        if (connection === "connecting" && targetPhoneNumber && !pairingCodeRequested) {
+          // Wait for socket to be ready then request pairing code
+          setTimeout(requestPairingCode, 5000);
+        }
 
         if (connection === "open") {
           const user = this.sock?.user;
@@ -124,6 +137,9 @@ export class BotManager {
           this.qr = qr;
           this.pairingCode = null;
           this.log("info", "QR Code generated. Scan with WhatsApp to connect.");
+        } else if (qr && targetPhoneNumber && !pairingCodeRequested) {
+          // QR received but we want pairing code - request it now
+          requestPairingCode();
         }
 
         if (connection === "close") {
